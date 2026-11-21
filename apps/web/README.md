@@ -81,6 +81,7 @@ Angular 22 usa o 6.
 ## Testes e formatação
 
 ```bash
+npm run e2e                      # Playwright + axe (ponta a ponta; sobe API de teste e ng serve)
 npx ng test --watch=false        # Vitest + jsdom, com HttpTestingController
 npx prettier --check "src/**/*.{ts,html,css}"
 npx ng build

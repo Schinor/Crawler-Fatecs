@@ -34,7 +34,7 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | W5 | Admin › Coletas | ✅ |
 | W5 | Admin › Cadastro de unidades, cursos e usuários | ⏳ A fazer. Hoje contas só por `make usuario` |
 | W6 | Auditoria de acessibilidade (axe, teclado, leitor de tela) | ✅ Falta conferir com um leitor de tela de verdade (NVDA ou VoiceOver) |
-| W7 | Testes de ponta a ponta com Playwright no CI | ⏳ A fazer |
+| W7 | Testes de ponta a ponta com Playwright no CI | ✅ |
 
 ### Branches
 
@@ -60,8 +60,7 @@ A última coleta real é de 07/11/2026, feita pelo `scripts/coleta-semanal.sh` e
 
 Próxima implementação, nesta ordem (nada disso depende da parceira):
 
-1. **W7:** Playwright no CI, fluxo busca → histórico → comparar, e login → envio. Incluir o axe
-   nos testes, para a auditoria do W6 rodar a cada PR;
+1. **Telas do mockup** (seção "Mockup visual" abaixo), depois das decisões pendentes listadas lá;
 2. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
 3. **Rodada 2 do pentest**, cobrindo login, `/busca`, `/comparar` e `/coletas`;
 4. Visualizador de PDF (W4) e anexos (A4).
@@ -277,6 +276,39 @@ campo.
 **O que não foi feito:** teste com um leitor de tela de verdade (NVDA no Windows, VoiceOver no
 celular), que fica para a Amabili ou outro membro. A auditoria automática entra no CI com o W7.
 
+### Mockup visual (21/11/2026)
+
+O grupo publicou o mockup das telas (canvas "BD PPCs — Crawler das Fatecs", no claude.ai): identidade
+do Centro Paula Souza (vermelho `#B20000`, Open Sans), barra de acessibilidade (A+, A−, alto
+contraste) e quatro telas: **Painel**, **Buscar PPCs**, **Detalhe do PPC** e **Unidades e coletas**.
+
+O que o mockup pede e a API ainda não tem:
+
+| Item do mockup | Situação |
+| --- | --- |
+| Painel com indicadores e "mudanças recentes" | Dá para montar com as rotas atuais, menos "Removido do site" (o crawler não registra remoção) e "próxima coleta" (a API não conhece o agendamento) |
+| Status das coletas na página pública | Hoje `/coletas` é só do admin do polo |
+| Busca com filtro de curso, "só a versão vigente", "coletado desde", ordenação e paginação | A API filtra só por unidade e tipo |
+| Versões numeradas (versão 1, 2, 3) e "vigente/substituída" | Calculável no front a partir do histórico |
+| "Coletar agora" e "Coletar todas agora" | A API não dispara coletas; precisa de execução em segundo plano e controle de quem pode |
+| Coleta "em andamento" e registro por execução (páginas visitadas, duração) | O banco guarda o resultado por curso, não a execução como um todo |
+| Nome "BD PPCs" no cabeçalho | O nome decidido em 12/10/2026 é **FatecOrg** (`decisoes.md`) |
+| Login, envio e lista de documentos | Não aparecem no mockup; as telas atuais continuam |
+
+### Testes de ponta a ponta (W7, 21/11/2026)
+
+- **Playwright 1.64** com `@axe-core/playwright`, em `apps/web/e2e/`. Cada execução sobe do zero
+  a API de teste (`e2e/servidor.py`: SQLite, storage em pasta temporária e dados fixos, sem
+  `.env`) na porta 8001 e o `ng serve` na 4300, sem brigar com o ambiente de desenvolvimento;
+- **Fluxos:** busca sem acento → histórico → comparação; aviso do Drive → login → envio → aviso
+  fechado → Coletas → sair; coordenador sem acesso a Coletas; senha errada; teclado (pular para o
+  conteúdo, foco no título ao trocar de página);
+- **Acessibilidade a cada PR:** cada tela visitada passa pelo axe com as regras da auditoria do W6;
+  as telas públicas também rodam em 375 px, conferindo que nada exige rolagem horizontal;
+- **CI:** job `e2e`. Se falhar, o relatório e os traces ficam como artefato por 7 dias;
+- **Local:** `cd apps/web && npx playwright install chromium && npm run e2e`, ou, com o Chrome
+  já instalado, `PW_CANAL=chrome npm run e2e`. 9 testes em cerca de 30 s.
+
 ### Decisões do banco (06/11/2026)
 
 - Enums guardados como **texto com CHECK**, não como tipo nativo do Postgres: incluir um valor
@@ -322,6 +354,7 @@ celular), que fica para a Amabili ou outro membro. A auditoria automática entra
 | 15 | `feat/notificacao-email` | E-mail de nova versão com fila no banco, selo "mudou só o arquivo" e Mailpit no compose (A6) (08/11/2026) |
 | 16 | `feat/admin-coletas` | Painel de saúde do crawler para o admin do polo (W5, parte) (08/11/2026) |
 | 17 | `feat/acessibilidade` | Auditoria com axe e teclado; foco ao trocar de página, região viva e diff acessível (W6) (21/11/2026) |
+| 18 | `feat/e2e-playwright` | Testes de ponta a ponta com Playwright e axe no CI (W7) (21/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.
