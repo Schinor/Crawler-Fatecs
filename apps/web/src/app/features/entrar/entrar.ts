@@ -42,6 +42,12 @@ export class Entrar {
     this.auth.entrar(email, senha).subscribe({
       next: () => {
         this.enviando.set(false);
+        const usuario = this.auth.usuario();
+        if (usuario?.trocar_senha) {
+          // Senha temporária: primeiro a troca, depois a página que a pessoa queria
+          void this.router.navigate(['/conta/senha'], { queryParams: { voltar: this.destino() } });
+          return;
+        }
         void this.router.navigateByUrl(this.destino());
       },
       error: (e: unknown) => {

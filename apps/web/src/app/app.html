@@ -42,7 +42,9 @@
         </div>
         <div class="conta">
           @if (auth.usuario(); as u) {
-            <span class="conta-nome">{{ u.nome }}</span>
+            <a routerLink="/conta/senha" class="conta-nome"
+              >{{ u.nome }}<span class="visualmente-oculto">: trocar a senha</span></a
+            >
             <button
               type="button"
               class="ferramenta"
@@ -71,6 +73,9 @@
       <a routerLink="/unidades" routerLinkActive ariaCurrentWhenActive="page">Unidades e coletas</a>
       @if (auth.podeEnviar()) {
         <a routerLink="/enviar" routerLinkActive ariaCurrentWhenActive="page">Enviar documento</a>
+      }
+      @if (auth.ehAdmin()) {
+        <a routerLink="/admin/usuarios" routerLinkActive ariaCurrentWhenActive="page">Usuários</a>
       }
     </nav>
   </div>

@@ -49,6 +49,13 @@ describe('Entrar', () => {
     expect(navegar).toHaveBeenCalledWith('/enviar?unidade=pompeia');
   });
 
+  it('com senha temporária, vai para a troca de senha antes da página pedida', async () => {
+    const { req } = await logar('/enviar');
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    req.flush(sessaoDeTeste({ trocar_senha: true }));
+    expect(navegar).toHaveBeenCalledWith(['/conta/senha'], { queryParams: { voltar: '/enviar' } });
+  });
+
   it('ignora destino fora do site', async () => {
     const { req, navegar } = await logar('//site-falso.invalid');
     req.flush(sessaoDeTeste());

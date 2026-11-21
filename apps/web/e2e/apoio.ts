@@ -28,8 +28,8 @@ export function anuncio(page: Page) {
   return page.locator('app-root > [role=status]');
 }
 
-export async function entrar(page: Page, email: string): Promise<void> {
+export async function entrar(page: Page, email: string, senha = SENHA): Promise<void> {
   await page.getByLabel('E-mail').fill(email);
-  await page.getByLabel('Senha').fill(SENHA);
+  await page.getByLabel('Senha', { exact: true }).fill(senha);
   await page.getByRole('button', { name: 'Entrar' }).click();
 }

@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { Execucao, TipoDocumento, Versao } from './tipos';
+import { ContaComSenha, Execucao, Perfil, TipoDocumento, Usuario, Versao } from './tipos';
 
 /**
  * Endereço da API. No desenvolvimento, o `ng serve` repassa `/api` para o uvicorn
@@ -31,6 +31,35 @@ export class Api {
   /** "Coletar agora" (admin do polo). Sem unidade, todas. Quem coleta é o worker do crawler. */
   pedirColeta(unidade?: string): Observable<Execucao> {
     return this.http.post<Execucao>(this.url('/coletas/execucoes'), unidade ? { unidade } : {});
+  }
+
+  /** Contas (admin do polo): a senha temporária só vem nesta resposta. */
+  criarConta(dados: {
+    email: string;
+    nome: string;
+    perfil: Perfil;
+    unidade: string | null;
+  }): Observable<ContaComSenha> {
+    return this.http.post<ContaComSenha>(this.url('/usuarios'), dados);
+  }
+
+  mudarConta(
+    id: number,
+    dados: Partial<{ nome: string; perfil: Perfil; unidade: string | null; ativo: boolean }>,
+  ): Observable<Usuario> {
+    return this.http.patch<Usuario>(this.url(`/usuarios/${id}`), dados);
+  }
+
+  redefinirSenha(id: number): Observable<ContaComSenha> {
+    return this.http.post<ContaComSenha>(this.url(`/usuarios/${id}/senha`), null);
+  }
+
+  /** A própria pessoa troca a senha. */
+  trocarSenha(senhaAtual: string, senhaNova: string): Observable<void> {
+    return this.http.post<void>(this.url('/auth/senha'), {
+      senha_atual: senhaAtual,
+      senha_nova: senhaNova,
+    });
   }
 
   /** Upload manual. O interceptor de autenticação acrescenta o token da sessão. */

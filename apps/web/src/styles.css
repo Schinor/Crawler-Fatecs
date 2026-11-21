@@ -262,6 +262,17 @@ code {
   margin-left: 0.5rem;
 }
 
+.senha-temporaria {
+  display: inline-block;
+  font-size: 1.125rem;
+  padding: 0.25rem 0.5rem;
+  margin-right: 0.5rem;
+  border: 1px dashed var(--borda);
+  border-radius: 3px;
+  user-select: all;
+  letter-spacing: 0.04em;
+}
+
 .conta-nome {
   font-size: 0.8125rem;
   color: var(--discreto);

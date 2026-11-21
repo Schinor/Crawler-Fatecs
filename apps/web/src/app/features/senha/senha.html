@@ -1,0 +1,41 @@
+<div class="titulo-pagina">
+  <h1>Trocar senha</h1>
+  @if (auth.usuario()?.trocar_senha) {
+    <p class="introducao">
+      Você entrou com uma senha temporária. Escolha uma senha sua para continuar.
+    </p>
+  } @else {
+    <p class="introducao">A senha precisa ter pelo menos {{ minima }} caracteres.</p>
+  }
+</div>
+
+<form class="cartao formulario" [formGroup]="form" (ngSubmit)="trocar()" novalidate>
+  <label>
+    Senha atual
+    <input type="password" formControlName="atual" autocomplete="current-password" required />
+  </label>
+  <label>
+    Senha nova <span class="discreto">({{ minima }} a 128 caracteres)</span>
+    <input
+      type="password"
+      formControlName="nova"
+      autocomplete="new-password"
+      [attr.minlength]="minima"
+      maxlength="128"
+      required
+    />
+  </label>
+  <label>
+    Repita a senha nova
+    <input type="password" formControlName="confirmacao" autocomplete="new-password" required />
+  </label>
+  @if (tentou() && problema(); as mensagem) {
+    <p class="erro" role="alert">{{ mensagem }}</p>
+  }
+  @if (erro(); as mensagem) {
+    <p class="erro" role="alert">{{ mensagem }}</p>
+  }
+  <button type="submit" [disabled]="enviando()">
+    {{ enviando() ? 'Trocando…' : 'Trocar senha' }}
+  </button>
+</form>

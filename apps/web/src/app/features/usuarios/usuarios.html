@@ -1,0 +1,160 @@
+<div class="titulo-pagina">
+  <h1>Usuários</h1>
+  <p class="introducao">
+    Contas de quem envia documentos e administra o sistema. A consulta é aberta e não precisa de
+    conta.
+  </p>
+</div>
+
+@if (entregue(); as e) {
+  <section
+    class="cartao sucesso"
+    role="status"
+    aria-labelledby="aviso-senha-titulo"
+    #avisoSenha
+    tabindex="-1"
+  >
+    <h2 id="aviso-senha-titulo">Senha temporária de {{ e.usuario.nome }}</h2>
+    <p>
+      <code class="senha-temporaria">{{ e.senha_temporaria }}</code>
+      <button type="button" class="botao-secundario" (click)="copiar(e.senha_temporaria)">
+        {{ copiada() ? 'Copiada' : 'Copiar' }}
+      </button>
+    </p>
+    <p class="pequeno">
+      Ela aparece só agora. Entregue à pessoa por um canal seguro (pessoalmente ou por telefone, não
+      por e-mail). No primeiro acesso ({{ e.usuario.email }}), ela vai ter de trocar a senha.
+    </p>
+    <p>
+      <button type="button" class="botao-secundario" (click)="fecharAviso()">Já entreguei</button>
+    </p>
+  </section>
+}
+
+@if (erro(); as mensagem) {
+  <p class="erro" role="alert">{{ mensagem }}</p>
+}
+
+<div class="colunas">
+  <section class="cartao coluna-larga" aria-labelledby="contas-titulo">
+    <h2 id="contas-titulo">Contas</h2>
+    @if (contas.error()) {
+      <p class="erro" role="alert">Não foi possível carregar as contas.</p>
+    } @else if (contas.status() === 'loading') {
+      <p>Carregando…</p>
+    } @else {
+      <div class="tabela-rolavel">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">Perfil</th>
+              <th scope="col">Situação</th>
+              <th scope="col"><span class="visualmente-oculto">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of contas.value(); track u.id) {
+              @let s = situacao(u);
+              <tr>
+                <td>
+                  <strong>{{ u.nome }}</strong>
+                  @if (u.id === auth.usuario()?.id) {
+                    <span class="discreto"> (você)</span>
+                  }
+                  <span class="bloco discreto">{{ u.email }}</span>
+                </td>
+                <td>
+                  {{ rotuloPerfil(u.perfil) }}
+                  @if (u.unidade_slug) {
+                    <span class="bloco discreto">{{
+                      nomesUnidades().get(u.unidade_slug) ?? u.unidade_slug
+                    }}</span>
+                  }
+                </td>
+                <td>
+                  <span [class]="'selo ' + s.classe">{{ s.rotulo }}</span>
+                </td>
+                <td>
+                  <span class="acoes">
+                    <button type="button" class="botao-secundario" (click)="editar(u)">
+                      Editar<span class="visualmente-oculto"> {{ u.nome }}</span>
+                    </button>
+                    @if (u.id !== auth.usuario()?.id) {
+                      <button type="button" class="botao-secundario" (click)="alternarAtiva(u)">
+                        {{ u.ativo ? 'Desativar' : 'Reativar'
+                        }}<span class="visualmente-oculto"> {{ u.nome }}</span>
+                      </button>
+                      <button type="button" class="botao-secundario" (click)="redefinir(u)">
+                        Redefinir senha<span class="visualmente-oculto"> de {{ u.nome }}</span>
+                      </button>
+                    }
+                  </span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4">Nenhuma conta.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="cartao coluna-estreita" aria-labelledby="form-titulo">
+    <h2 id="form-titulo">
+      {{ editando() ? 'Editar ' + editando()!.nome : 'Nova conta' }}
+    </h2>
+    <form class="formulario" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <label>
+        Nome
+        <input #campoNome type="text" formControlName="nome" autocomplete="off" required />
+      </label>
+      @if (!editando()) {
+        <label>
+          E-mail
+          <input type="email" formControlName="email" autocomplete="off" required />
+        </label>
+      }
+      <label>
+        Perfil
+        <select formControlName="perfil">
+          @for (p of perfis; track p.valor) {
+            <option [value]="p.valor">{{ p.rotulo }}: {{ p.descricao }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Unidade
+        @if (perfilEscolhido() === 'coordenador') {
+          <span class="discreto">(obrigatória para coordenador)</span>
+        }
+        <select formControlName="unidade">
+          <option value="">Nenhuma</option>
+          @for (u of unidades.value(); track u.slug) {
+            <option [value]="u.slug">{{ u.nome }}</option>
+          }
+        </select>
+      </label>
+      @if (tentou() && problema(); as mensagem) {
+        <p class="erro" role="alert">{{ mensagem }}</p>
+      }
+      <p class="acoes">
+        <button type="submit" [disabled]="enviando()">
+          {{ enviando() ? 'Salvando…' : editando() ? 'Salvar' : 'Criar conta' }}
+        </button>
+        @if (editando()) {
+          <button type="button" class="botao-secundario" (click)="limpar()">Cancelar</button>
+        }
+      </p>
+      @if (!editando()) {
+        <p class="pequeno discreto">
+          A conta nasce com uma senha temporária, mostrada uma vez, que a pessoa troca no primeiro
+          acesso.
+        </p>
+      }
+    </form>
+  </section>
+</div>

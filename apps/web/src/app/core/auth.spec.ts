@@ -44,6 +44,17 @@ describe('sessão de login', () => {
     ).toBe(false);
   });
 
+  it('troca de senha leva o token; login, refresh e logout não', () => {
+    const { http, cliente, auth } = preparar();
+    logar(http, auth);
+    cliente.post('/api/auth/senha', {}).subscribe();
+    expect(http.expectOne('/api/auth/senha').request.headers.get('Authorization')).toBe(
+      'Bearer token-1',
+    );
+    cliente.post('/api/auth/logout', null).subscribe();
+    expect(http.expectOne('/api/auth/logout').request.headers.has('Authorization')).toBe(false);
+  });
+
   it('visitante não manda cabeçalho', () => {
     const { http, cliente } = preparar();
     cliente.get('/api/ppcs').subscribe();
@@ -133,6 +144,14 @@ describe('sessão de login', () => {
     ) as Promise<boolean | UrlTree>;
     http.expectOne('/api/auth/refresh').flush(sessaoDeTeste({ perfil: 'coordenador' }));
     expect(await resultado).toBeInstanceOf(UrlTree);
+  });
+
+  it('guarda: senha temporária leva antes à troca de senha', async () => {
+    const { http } = preparar();
+    const resultado = guarda('/enviar');
+    http.expectOne('/api/auth/refresh').flush(sessaoDeTeste({ trocar_senha: true }));
+    const url = TestBed.inject(Router).serializeUrl((await resultado) as UrlTree);
+    expect(url).toBe('/conta/senha?voltar=%2Fenviar');
   });
 
   it('guarda: perfil consulta não entra', async () => {

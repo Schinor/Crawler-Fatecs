@@ -6,10 +6,13 @@ import { API_URL } from '../api/api';
 import { Auth } from './auth';
 
 /** Envia o token à API (e só a ela) e, se ele venceu, renova uma vez e repete a requisição. */
+/** Rotas que vivem do cookie de refresh: não levam o token nem tentam renovar. */
+const ROTAS_DO_COOKIE = ['/auth/login', '/auth/refresh', '/auth/logout'];
+
 export const autenticar: HttpInterceptorFn = (req, next) => {
   const auth = inject(Auth);
   const base = inject(API_URL);
-  if (!req.url.startsWith(`${base}/`) || req.url.startsWith(`${base}/auth/`)) {
+  if (!req.url.startsWith(`${base}/`) || ROTAS_DO_COOKIE.some((r) => req.url === base + r)) {
     return next(req);
   }
   const comToken = (token: string | null): HttpRequest<unknown> =>

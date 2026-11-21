@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { exigirEnvio } from './core/auth.guard';
+import { exigirAdmin, exigirEnvio, exigirLogin } from './core/auth.guard';
 
 export const routes: Routes = [
   {
@@ -38,6 +38,18 @@ export const routes: Routes = [
     title: 'Enviar documento · FatecOrg',
     canActivate: [exigirEnvio],
     loadComponent: () => import('./features/enviar/enviar').then((m) => m.Enviar),
+  },
+  {
+    path: 'conta/senha',
+    title: 'Trocar senha · FatecOrg',
+    canActivate: [exigirLogin],
+    loadComponent: () => import('./features/senha/senha').then((m) => m.Senha),
+  },
+  {
+    path: 'admin/usuarios',
+    title: 'Usuários · FatecOrg',
+    canActivate: [exigirAdmin],
+    loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.Usuarios),
   },
   // Endereços antigos: a lista de documentos virou a busca sem termo, e o painel de coletas foi
   // para Unidades e coletas

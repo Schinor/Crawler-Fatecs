@@ -102,3 +102,46 @@ test('admin pede "Coletar agora" e a unidade fica aguardando o worker', async ({
   ).toBeVisible();
   await expect(page.getByText('Admin E2E')).toHaveCount(0);
 });
+
+test('admin cria uma conta e a pessoa troca a senha temporária no primeiro acesso', async ({
+  page,
+}) => {
+  await page.goto('/entrar');
+  await entrar(page, 'admin@e2e.invalid');
+  await expect(page).toHaveURL(/\/$/);
+  const menu = page.getByRole('navigation', { name: 'Principal' });
+  await menu.getByRole('link', { name: 'Usuários' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Usuários' })).toBeFocused();
+  await semViolacoesDeAcessibilidade(page);
+
+  const formulario = page.getByRole('region', { name: 'Nova conta' });
+  await formulario.getByLabel('Nome').fill('Coordenação Marília');
+  await formulario.getByLabel('E-mail').fill('nova@e2e.invalid');
+  await formulario.getByRole('combobox', { name: /^Unidade/ }).selectOption('marilia');
+  await formulario.getByRole('button', { name: 'Criar conta' }).click();
+  const aviso = page
+    .getByRole('status')
+    .filter({ hasText: 'Senha temporária de Coordenação Marília' });
+  await expect(aviso).toBeFocused();
+  const temporaria = (await aviso.locator('code').textContent())!.trim();
+  expect(temporaria.length).toBeGreaterThanOrEqual(12);
+  await expect(page.getByRole('row', { name: /Coordenação Marília/ })).toContainText(
+    'Senha temporária',
+  );
+  await semViolacoesDeAcessibilidade(page);
+  await page.getByRole('button', { name: /^Sair da conta/ }).click();
+
+  // Primeiro acesso: a senha temporária leva direto à troca, e o envio fica para depois
+  await page.goto('/enviar');
+  await entrar(page, 'nova@e2e.invalid', temporaria);
+  await expect(page).toHaveURL(/\/conta\/senha\?voltar=%2Fenviar/);
+  await expect(page.getByText('Você entrou com uma senha temporária')).toBeVisible();
+  await semViolacoesDeAcessibilidade(page);
+  await page.getByLabel('Senha atual').fill(temporaria);
+  await page.getByRole('textbox', { name: /^Senha nova/ }).fill('senha-definitiva-da-coordenacao');
+  await page.getByLabel('Repita a senha nova').fill('senha-definitiva-da-coordenacao');
+  await page.getByRole('button', { name: 'Trocar senha' }).click();
+  await expect(page).toHaveURL(/\/enviar$/);
+  await expect(page.getByLabel('Unidade')).toHaveValue('marilia');
+  await expect(menu.getByRole('link', { name: 'Usuários' })).toHaveCount(0);
+});

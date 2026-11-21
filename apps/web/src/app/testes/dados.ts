@@ -97,6 +97,8 @@ export function sessaoDeTeste(usuario: Partial<Usuario> = {}, token = 'token-1')
       perfil: 'admin_polo',
       unidade_slug: null,
       ativo: true,
+      trocar_senha: false,
+      bloqueado: false,
       ...usuario,
     },
   };
