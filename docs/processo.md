@@ -391,6 +391,7 @@ O que o mockup pede e a API ainda não tem:
 | 18 | `feat/e2e-playwright` | Testes de ponta a ponta com Playwright e axe no CI (W7) (21/11/2026) |
 | 19 | `feat/telas-mockup` | Telas do mockup: Painel, Buscar PPCs, Detalhe do documento e Unidades e coletas; barra de acessibilidade (21/11/2026) |
 | 20 | `feat/coletar-agora` | "Coletar agora" pelo site, worker do crawler e registro de execuções (21/11/2026) |
+| 21 | `fix/marilia-dsm-e-favicon` | DSM de Marília no seed, aviso de curso fora do seed e ícone próprio na aba (21/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.

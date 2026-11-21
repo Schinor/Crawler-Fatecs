@@ -37,6 +37,8 @@ serve o build (`dist/web/browser`) e repassa `/api/` para o uvicorn.
   pelo próprio site, sem Google Fonts). Barra de acessibilidade no topo: A+ e A− mudam a escala da
   raiz (por isso os tamanhos são em `rem`) e o alto contraste troca as variáveis do CSS
   (`html[data-contraste='alto']`). A escolha fica no `localStorage` (`core/preferencias.ts`).
+- **Ícone da aba:** `public/icone.svg` (folha de documento vermelha com o "F"). O `favicon.ico` e o
+  `apple-touch-icon.png` saem dele: `uv run python scripts/gerar-icones.py` (na raiz).
 - **Endereços antigos:** `/documentos` vai para `/busca` e `/admin/coletas` para `/unidades`.
 - **Mudou só o arquivo:** selo no histórico quando o texto é igual ao da versão anterior.
 - **Versões:** uma unidade pode publicar vários documentos do mesmo tipo (Marília tem uma matriz
