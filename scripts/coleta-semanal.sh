@@ -29,7 +29,7 @@ fi
 LOG="$LOG_DIR/coleta-$(date +%Y-%m-%dT%H%M%S).log"
 echo "== início $(date -Iseconds) em $(hostname)" >"$LOG"
 codigo=0
-"$UV" run --frozen fatecorg-crawler run --todas >>"$LOG" 2>&1 || codigo=$?
+"$UV" run --frozen fatecorg-crawler run --todas --origem agendada >>"$LOG" 2>&1 || codigo=$?
 echo "== fim $(date -Iseconds), código $codigo" >>"$LOG"
 
 # Rotação: mantém só os $MANTER logs mais recentes

@@ -282,6 +282,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coletas/execucoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Execucoes
+         * @description Registro das rodadas (agendadas, pelo terminal e pedidas pelo site), da mais recente.
+         */
+        get: operations["listar_execucoes_coletas_execucoes_get"];
+        put?: never;
+        /**
+         * Pedir Coleta
+         * @description Pede uma coleta agora ("Coletar agora"). Quem coleta é o worker do crawler
+         *     (`fatecorg-crawler atender`): a API só registra o pedido e nunca acessa os sites.
+         *
+         *     Recusa (409) se já houver uma coleta esperando ou em andamento que cubra o pedido.
+         */
+        post: operations["pedir_coleta_coletas_execucoes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -413,6 +440,37 @@ export interface components {
              */
             url: string;
         };
+        /**
+         * Execucao
+         * @description Uma rodada do crawler, de uma unidade ou de todas (`unidade_slug` nulo).
+         */
+        Execucao: {
+            /** Id */
+            id: number;
+            origem: components["schemas"]["OrigemExecucao"];
+            /** Unidade Slug */
+            unidade_slug: string | null;
+            /** Pedida Por */
+            pedida_por: string | null;
+            /**
+             * Pedida Em
+             * Format: date-time
+             */
+            pedida_em: string;
+            /** Iniciada Em */
+            iniciada_em: string | null;
+            /** Terminada Em */
+            terminada_em: string | null;
+            situacao: components["schemas"]["SituacaoExecucao"];
+            /** Cursos Lidos */
+            cursos_lidos: number;
+            /** Versoes Novas */
+            versoes_novas: number;
+            /** Falhas */
+            falhas: number;
+            /** Mensagem */
+            mensagem: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -433,10 +491,23 @@ export interface components {
             senha: string;
         };
         /**
+         * OrigemExecucao
+         * @enum {string}
+         */
+        OrigemExecucao: "agendada" | "terminal" | "site";
+        /**
          * OrigemVersao
          * @enum {string}
          */
         OrigemVersao: "crawler" | "upload";
+        /**
+         * PedidoDeColeta
+         * @description Sem `unidade`, coleta todas as unidades ativas.
+         */
+        PedidoDeColeta: {
+            /** Unidade */
+            unidade?: string | null;
+        };
         /**
          * Perfil
          * @enum {string}
@@ -481,6 +552,11 @@ export interface components {
             situacao: "ok" | "atencao" | "falha" | "sem_coleta";
         };
         /**
+         * SituacaoExecucao
+         * @enum {string}
+         */
+        SituacaoExecucao: "pendente" | "em_andamento" | "concluida" | "falha";
+        /**
          * SituacaoUnidade
          * @description Resumo público da última coleta: sem mensagens de erro, URLs ou o registro de execuções.
          */
@@ -494,6 +570,8 @@ export interface components {
              * @enum {string}
              */
             situacao: "ok" | "atencao" | "falha" | "sem_coleta";
+            /** Coleta Atual */
+            coleta_atual?: ("pendente" | "em_andamento") | null;
             /** Cursos */
             cursos: components["schemas"]["SituacaoCurso"][];
         };
@@ -1190,6 +1268,112 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_execucoes_coletas_execucoes_get: {
+        parameters: {
+            query?: {
+                limite?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execucao"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pedir_coleta_coletas_execucoes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeColeta"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Execucao"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

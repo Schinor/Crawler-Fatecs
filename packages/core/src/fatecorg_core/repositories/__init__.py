@@ -23,6 +23,7 @@ from fatecorg_core.db import (
 )
 from fatecorg_core.db.tabelas import CONFIG_BUSCA
 from fatecorg_core.domain import Aviso, Coleta, PPCEncontrado, TipoDocumento, Unidade
+from fatecorg_core.repositories.execucoes import ColetaJaPedida, ExecucaoRepo, resumo_da_rodada
 from fatecorg_core.repositories.usuarios import (
     EmailJaCadastrado,
     SessaoLoginRepo,
@@ -588,8 +589,10 @@ __all__ = [
     "AvisoRepo",
     "AvisosAtualizados",
     "CatalogoRepo",
+    "ColetaJaPedida",
     "ColetaRepo",
     "EmailJaCadastrado",
+    "ExecucaoRepo",
     "NotificacaoRepo",
     "OrdemBusca",
     "SEM_CURSO",
@@ -599,4 +602,5 @@ __all__ = [
     "UsuarioRepo",
     "VersaoNotificavel",
     "VersaoRepo",
+    "resumo_da_rodada",
 ]

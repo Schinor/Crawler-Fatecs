@@ -27,9 +27,11 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from fatecorg_core.domain import (
+    OrigemExecucao,
     OrigemVersao,
     Perfil,
     Plataforma,
+    SituacaoExecucao,
     StatusColeta,
     TipoAviso,
     TipoDocumento,
@@ -207,6 +209,40 @@ class ColetaDB(Base):
     iniciada_em: Mapped[datetime] = mapped_column(Momento, index=True)
     status: Mapped[StatusColeta] = mapped_column(_enum(StatusColeta, "status_coleta"))
     detalhe: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+
+
+class ExecucaoDB(Base):
+    """Rodada do crawler. Os pedidos do site entram como `pendente` e o worker os atende."""
+
+    __tablename__ = "execucao"
+    __table_args__ = (
+        # Só um pedido esperando por escopo (uma unidade, ou "todas" com unidade_id nulo)
+        Index(
+            "uq_execucao_pendente",
+            func.coalesce(literal_column("unidade_id"), 0),
+            unique=True,
+            postgresql_where=text("situacao = 'pendente'"),
+            sqlite_where=text("situacao = 'pendente'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    origem: Mapped[OrigemExecucao] = mapped_column(_enum(OrigemExecucao, "origem_execucao"))
+    unidade_id: Mapped[int | None] = mapped_column(ForeignKey("unidade.id", ondelete="CASCADE"))
+    pedida_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuario.id", ondelete="SET NULL"))
+    pedida_em: Mapped[datetime] = mapped_column(Momento)
+    iniciada_em: Mapped[datetime | None] = mapped_column(Momento)
+    terminada_em: Mapped[datetime | None] = mapped_column(Momento)
+    situacao: Mapped[SituacaoExecucao] = mapped_column(
+        _enum(SituacaoExecucao, "situacao_execucao"), index=True
+    )
+    cursos_lidos: Mapped[int] = mapped_column(default=0)
+    versoes_novas: Mapped[int] = mapped_column(default=0)
+    falhas: Mapped[int] = mapped_column(default=0)
+    mensagem: Mapped[str | None] = mapped_column(String(300))
+
+    unidade: Mapped[UnidadeDB | None] = relationship()
+    pedida_por: Mapped["UsuarioDB | None"] = relationship()
 
 
 class AvisoDB(Base):

@@ -105,6 +105,36 @@ class Usuario(BaseModel):
     ativo: bool = True
 
 
+class OrigemExecucao(StrEnum):
+    AGENDADA = "agendada"  # scripts/coleta-semanal.sh
+    TERMINAL = "terminal"  # fatecorg-crawler run, rodado à mão
+    SITE = "site"  # pedido pelo admin do polo em Unidades e coletas
+
+
+class SituacaoExecucao(StrEnum):
+    PENDENTE = "pendente"  # pedida pelo site, esperando o worker (fatecorg-crawler atender)
+    EM_ANDAMENTO = "em_andamento"
+    CONCLUIDA = "concluida"
+    FALHA = "falha"
+
+
+class Execucao(BaseModel):
+    """Uma rodada do crawler, de uma unidade ou de todas (`unidade_slug` nulo)."""
+
+    id: int
+    origem: OrigemExecucao
+    unidade_slug: str | None
+    pedida_por: str | None  # nome de quem pediu pelo site
+    pedida_em: datetime
+    iniciada_em: datetime | None
+    terminada_em: datetime | None
+    situacao: SituacaoExecucao
+    cursos_lidos: int
+    versoes_novas: int
+    falhas: int
+    mensagem: str | None
+
+
 class TipoAviso(StrEnum):
     """Problema que impede a coleta e precisa de ação humana. Aparece como aviso no front-end."""
 

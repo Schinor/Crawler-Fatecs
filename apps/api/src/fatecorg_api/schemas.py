@@ -103,4 +103,6 @@ class SituacaoUnidade(BaseModel):
     unidade: str
     ultima_coleta: datetime | None
     situacao: Situacao
+    # Coleta pedida (esperando o worker) ou rodando agora, desta unidade ou de todas
+    coleta_atual: Literal["pendente", "em_andamento"] | None = None
     cursos: list[SituacaoCurso]

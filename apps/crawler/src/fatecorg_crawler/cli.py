@@ -10,8 +10,10 @@ from typing import Annotated
 
 import typer
 
-from fatecorg_core.domain import Aviso, Coleta, StatusColeta, Unidade
+from fatecorg_core.db import sessao
+from fatecorg_core.domain import Aviso, Coleta, OrigemExecucao, StatusColeta, Unidade
 from fatecorg_core.notificacoes import NotificacaoSettings, despachar_pendentes, enviar_email
+from fatecorg_core.repositories import ExecucaoRepo
 from fatecorg_crawler.agendamento import (
     CODIGO_NADA_LIDO,
     fim_do_log,
@@ -82,25 +84,13 @@ def inventario(unidade: Annotated[str, typer.Option(help="slug da unidade")]) ->
                 typer.echo(f"  {'':<10} {'':>3}  {'':<6} {c.url}")
 
 
-@app.command()
-def run(
-    unidade: Annotated[str | None, typer.Option(help="slug da unidade, ex.: pompeia")] = None,
-    todas: Annotated[bool, typer.Option("--todas", help="todas as unidades ativas")] = False,
-    sink: OpcaoSink = None,
-) -> None:
-    """Coleta completa: páginas → documentos → download → versões novas no sink.
-
-    Sai com código 2 se nenhuma página foi lida (sem rede ou sites fora do ar).
-    """
-    if not unidade and not todas:
-        raise typer.BadParameter("use --unidade <slug> ou --todas")
-    settings = CrawlerSettings()
-    saida = _abrir_sink(settings, sink)
+def _coletar(settings: CrawlerSettings, saida: Sink, unidades: list[Unidade]) -> list[Coleta]:
+    """Uma rodada: coleta as unidades, atualiza os avisos e avisa das versões novas."""
     inicio = time.monotonic()
     coletas: list[Coleta] = []
     with Fetcher(settings) as fetcher:
         coletor = Coletor(settings, fetcher, saida)
-        for u in _escolher(unidade, todas):
+        for u in unidades:
             typer.secho(f"== {u.nome}", bold=True)
             for c in coletor.coletar_unidade(u):
                 coletas.append(c)
@@ -111,9 +101,99 @@ def run(
     typer.echo(f"\n{dict(resumo)} em {time.monotonic() - inicio:.0f}s")
     _notificar(saida.atualizar_avisos(coletas))
     _avisar_versoes_novas(saida)
+    return coletas
+
+
+def _agora() -> datetime:
+    return datetime.now(UTC)
+
+
+@app.command()
+def run(
+    unidade: Annotated[str | None, typer.Option(help="slug da unidade, ex.: pompeia")] = None,
+    todas: Annotated[bool, typer.Option("--todas", help="todas as unidades ativas")] = False,
+    sink: OpcaoSink = None,
+    origem: Annotated[
+        OrigemExecucao, typer.Option(help="como a rodada começou (vai para o registro)")
+    ] = OrigemExecucao.TERMINAL,
+) -> None:
+    """Coleta completa: páginas → documentos → download → versões novas no sink.
+
+    Com `--sink banco`, a rodada entra no registro de execuções (Unidades e coletas).
+    Sai com código 2 se nenhuma página foi lida (sem rede ou sites fora do ar).
+    """
+    if not unidade and not todas:
+        raise typer.BadParameter("use --unidade <slug> ou --todas")
+    settings = CrawlerSettings()
+    saida = _abrir_sink(settings, sink)
+    escolhidas = _escolher(unidade, todas)
+    if not isinstance(saida, RepoSink):
+        coletas = _coletar(settings, saida, escolhidas)
+    else:
+        with sessao(saida.engine) as s:
+            execucao_id = ExecucaoRepo(s).iniciar(origem, None if todas else unidade, _agora())
+        coletas: list[Coleta] = []
+        erro = None
+        try:
+            coletas = _coletar(settings, saida, escolhidas)
+        except Exception as e:
+            erro = e.__class__.__name__
+            raise
+        finally:
+            with sessao(saida.engine) as s:
+                ExecucaoRepo(s).terminar(execucao_id, _agora(), coletas, erro)
     if nada_lido(coletas):
         typer.secho("Nenhuma página foi lida: confira a rede.", fg=typer.colors.RED)
         raise typer.Exit(CODIGO_NADA_LIDO)
+
+
+@app.command()
+def atender(
+    intervalo: Annotated[float, typer.Option(help="segundos entre as consultas à fila")] = 10.0,
+    uma_vez: Annotated[
+        bool, typer.Option("--uma-vez", help="atende o que houver na fila e sai")
+    ] = False,
+) -> None:
+    """Atende os pedidos de "Coletar agora" feitos pelo site (admin do polo).
+
+    Rode como serviço na máquina do crawler (ao lado do agendamento semanal). Uma rodada de cada
+    vez; uma rodada que ficou em andamento por mais de duas horas é dada como interrompida.
+    """
+    settings = CrawlerSettings()
+    saida = _abrir_sink(settings, "banco")
+    if not isinstance(saida, RepoSink):
+        raise typer.BadParameter("atender só funciona com o banco (DATABASE_URL)")
+    with sessao(saida.engine) as s:
+        interrompidas = ExecucaoRepo(s).interromper_antigas(_agora())
+    if interrompidas:
+        typer.secho(
+            f"{interrompidas} rodada(s) interrompida(s) liberada(s).", fg=typer.colors.YELLOW
+        )
+    typer.echo("Esperando pedidos de coleta… (Ctrl+C para sair)")
+    try:
+        while True:
+            with sessao(saida.engine) as s:
+                pedido = ExecucaoRepo(s).pegar_proxima(_agora())
+            if pedido is None:
+                if uma_vez:
+                    return
+                time.sleep(intervalo)
+                continue
+            alvo = pedido.unidade_slug or "todas as unidades"
+            typer.secho(f"\nPedido {pedido.id} ({pedido.pedida_por or 'site'}): {alvo}", bold=True)
+            coletas: list[Coleta] = []
+            erro = None
+            try:
+                unidades = _escolher(pedido.unidade_slug, pedido.unidade_slug is None)
+                coletas = _coletar(settings, saida, unidades)
+            except (typer.BadParameter, OSError, RuntimeError, ValueError) as e:
+                # Um pedido que falha não derruba o worker: fica registrado e a fila segue
+                erro = e.__class__.__name__
+                typer.secho(f"Falha no pedido {pedido.id}: {erro}", fg=typer.colors.RED)
+            with sessao(saida.engine) as s:
+                ExecucaoRepo(s).terminar(pedido.id, _agora(), coletas, erro)
+    except KeyboardInterrupt:
+        typer.echo("Encerrado.")
 
 
 def _enviar(assunto: str, corpo: str) -> None:

@@ -154,3 +154,34 @@ def test_rodada_enfileira_o_aviso_e_a_importacao_nao(
     destino.registrar_ppc(versao, notificar=False)
     with sessao(engine2) as s:
         assert NotificacaoRepo(s).pendentes(10) == []
+
+
+def test_worker_atende_o_pedido_do_site_e_registra_a_rodada(
+    tmp_path, settings, fazer_fetcher, pdf_com_texto, monkeypatch
+):
+    """`atender --uma-vez` com o site simulado: pedido → em andamento → concluída."""
+    from datetime import UTC, datetime
+
+    from typer.testing import CliRunner
+
+    from fatecorg_core.domain import SituacaoExecucao
+    from fatecorg_core.repositories import ExecucaoRepo
+    from fatecorg_crawler import cli
+
+    engine, _, sink = montar(tmp_path)
+    with sessao(engine) as s:
+        pedido = ExecucaoRepo(s).pedir("marilia", None, datetime.now(UTC))
+    settings.dominios_arquivos = ["b.net", "drive.google.com"]
+    responder = handler(pdf_com_texto("Matriz curricular " * 50))
+    monkeypatch.setattr(cli, "CrawlerSettings", lambda: settings)
+    monkeypatch.setattr(cli, "_abrir_sink", lambda _s, _e: sink)
+    monkeypatch.setattr(cli, "_escolher", lambda _u, _t: [UNIDADE])
+    monkeypatch.setattr(cli, "Fetcher", lambda _s: fazer_fetcher(responder))
+    r = CliRunner().invoke(cli.app, ["atender", "--uma-vez"])
+    assert r.exit_code == 0, r.output
+    with sessao(engine) as s:
+        (feito,) = ExecucaoRepo(s).listar()
+    assert feito.id == pedido.id
+    assert feito.situacao is SituacaoExecucao.CONCLUIDA
+    assert (feito.cursos_lidos, feito.versoes_novas, feito.falhas) == (2, 1, 0)
+    assert feito.iniciada_em is not None and feito.terminada_em is not None

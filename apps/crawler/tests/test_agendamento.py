@@ -140,7 +140,7 @@ def chamadas(tmp_path: Path) -> list[str]:
 def test_coleta_semanal_ok_grava_log_e_nao_notifica(tmp_path, uv_falso):
     r = rodar_coleta(tmp_path, uv_falso)
     assert r.returncode == 0, r.stderr
-    assert chamadas(tmp_path) == ["run --frozen fatecorg-crawler run --todas"]
+    assert chamadas(tmp_path) == ["run --frozen fatecorg-crawler run --todas --origem agendada"]
     (log,) = (tmp_path / "logs").glob("coleta-*.log")
     texto = log.read_text()
     assert "rodada falsa" in texto
@@ -152,7 +152,7 @@ def test_coleta_semanal_com_falha_notifica_e_repassa_o_codigo(tmp_path, uv_falso
     r = rodar_coleta(tmp_path, uv_falso, CODIGO_RUN="2")
     assert r.returncode == 2
     run, notificar = chamadas(tmp_path)
-    assert run.endswith("run --todas")
+    assert run.endswith("run --todas --origem agendada")
     assert "notificar-falha --log" in notificar
     assert notificar.endswith("--codigo 2")
 

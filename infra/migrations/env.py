@@ -10,7 +10,7 @@ url = config.attributes.get("url") or config.get_main_option("sqlalchemy.url")
 
 # Índices de expressão que o autogenerate não sabe comparar: são mantidos à mão nas migrations
 # (o de busca está na 0002). Sem isto, `alembic check` pediria para removê-los.
-INDICES_MANUAIS = {"ix_ppc_versao_busca"}
+INDICES_MANUAIS = {"ix_ppc_versao_busca", "uq_execucao_pendente"}
 
 
 def incluir(objeto, nome, tipo, refletido, comparado_com) -> bool:

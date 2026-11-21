@@ -2,8 +2,8 @@ from fastapi import APIRouter
 
 from fatecorg_api.deps import SessaoDep
 from fatecorg_api.schemas import Situacao, SituacaoCurso, SituacaoUnidade
-from fatecorg_core.domain import Coleta, StatusColeta, Unidade
-from fatecorg_core.repositories import SEM_CURSO, CatalogoRepo, ColetaRepo
+from fatecorg_core.domain import Coleta, SituacaoExecucao, StatusColeta, Unidade
+from fatecorg_core.repositories import SEM_CURSO, CatalogoRepo, ColetaRepo, ExecucaoRepo
 
 router = APIRouter(tags=["catálogo"])
 
@@ -35,8 +35,17 @@ def situacao_das_unidades(s: SessaoDep) -> list[SituacaoUnidade]:
     por_unidade: dict[str, dict[str, list[Coleta]]] = {}
     for c in ColetaRepo(s).ultima_rodada_por_curso():
         por_unidade.setdefault(c.unidade_slug, {}).setdefault(c.curso_slug, []).append(c)
+    ativas = ExecucaoRepo(s).ativas()
     resposta = []
     for u in CatalogoRepo(s).listar():
+        daqui = {e.situacao for e in ativas if e.unidade_slug in (None, u.slug)}
+        coleta_atual = (
+            "em_andamento"
+            if SituacaoExecucao.EM_ANDAMENTO in daqui
+            else "pendente"
+            if daqui
+            else None
+        )
         grupos = por_unidade.get(u.slug, {})
         cursos = []
         for c in u.cursos:
@@ -58,6 +67,7 @@ def situacao_das_unidades(s: SessaoDep) -> list[SituacaoUnidade]:
                 ultima_coleta=max(datas, default=None),
                 situacao=max(situacoes, key=GRAVIDADE.__getitem__, default="sem_coleta"),
                 cursos=cursos,
+                coleta_atual=coleta_atual,
             )
         )
     return resposta

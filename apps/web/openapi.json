@@ -979,6 +979,124 @@
           }
         }
       }
+    },
+    "/coletas/execucoes": {
+      "get": {
+        "tags": [
+          "coletas"
+        ],
+        "summary": "Listar Execucoes",
+        "description": "Registro das rodadas (agendadas, pelo terminal e pedidas pelo site), da mais recente.",
+        "operationId": "listar_execucoes_coletas_execucoes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Execucao"
+                  },
+                  "title": "Response Listar Execucoes Coletas Execucoes Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "coletas"
+        ],
+        "summary": "Pedir Coleta",
+        "description": "Pede uma coleta agora (\"Coletar agora\"). Quem coleta é o worker do crawler\n(`fatecorg-crawler atender`): a API só registra o pedido e nunca acessa os sites.\n\nRecusa (409) se já houver uma coleta esperando ou em andamento que cubra o pedido.",
+        "operationId": "pedir_coleta_coletas_execucoes_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedidoDeColeta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Execucao"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1239,6 +1357,111 @@
         "title": "CursoSeed",
         "description": "Curso cadastrado no seed, com a página onde a unidade publica seus documentos."
       },
+      "Execucao": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "origem": {
+            "$ref": "#/components/schemas/OrigemExecucao"
+          },
+          "unidade_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidade Slug"
+          },
+          "pedida_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedida Por"
+          },
+          "pedida_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pedida Em"
+          },
+          "iniciada_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iniciada Em"
+          },
+          "terminada_em": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminada Em"
+          },
+          "situacao": {
+            "$ref": "#/components/schemas/SituacaoExecucao"
+          },
+          "cursos_lidos": {
+            "type": "integer",
+            "title": "Cursos Lidos"
+          },
+          "versoes_novas": {
+            "type": "integer",
+            "title": "Versoes Novas"
+          },
+          "falhas": {
+            "type": "integer",
+            "title": "Falhas"
+          },
+          "mensagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensagem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "origem",
+          "unidade_slug",
+          "pedida_por",
+          "pedida_em",
+          "iniciada_em",
+          "terminada_em",
+          "situacao",
+          "cursos_lidos",
+          "versoes_novas",
+          "falhas",
+          "mensagem"
+        ],
+        "title": "Execucao",
+        "description": "Uma rodada do crawler, de uma unidade ou de todas (`unidade_slug` nulo)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1299,6 +1522,15 @@
         ],
         "title": "Login"
       },
+      "OrigemExecucao": {
+        "type": "string",
+        "enum": [
+          "agendada",
+          "terminal",
+          "site"
+        ],
+        "title": "OrigemExecucao"
+      },
       "OrigemVersao": {
         "type": "string",
         "enum": [
@@ -1306,6 +1538,25 @@
           "upload"
         ],
         "title": "OrigemVersao"
+      },
+      "PedidoDeColeta": {
+        "properties": {
+          "unidade": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidade"
+          }
+        },
+        "type": "object",
+        "title": "PedidoDeColeta",
+        "description": "Sem `unidade`, coleta todas as unidades ativas."
       },
       "Perfil": {
         "type": "string",
@@ -1414,6 +1665,16 @@
         ],
         "title": "SituacaoCurso"
       },
+      "SituacaoExecucao": {
+        "type": "string",
+        "enum": [
+          "pendente",
+          "em_andamento",
+          "concluida",
+          "falha"
+        ],
+        "title": "SituacaoExecucao"
+      },
       "SituacaoUnidade": {
         "properties": {
           "unidade": {
@@ -1441,6 +1702,21 @@
               "sem_coleta"
             ],
             "title": "Situacao"
+          },
+          "coleta_atual": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pendente",
+                  "em_andamento"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coleta Atual"
           },
           "cursos": {
             "items": {
