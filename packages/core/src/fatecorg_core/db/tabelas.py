@@ -22,6 +22,7 @@ from sqlalchemy import (
     func,
     literal_column,
     text,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -92,6 +93,8 @@ class CursoDB(Base):
     slug: Mapped[str] = mapped_column(String(100))
     nome: Mapped[str] = mapped_column(String(200))
     pagina_url: Mapped[str | None] = mapped_column(String(500))
+    # Inativo: o crawler não visita; versões e coletas antigas continuam
+    ativo: Mapped[bool] = mapped_column(default=True, server_default=true())
 
     unidade: Mapped[UnidadeDB] = relationship(back_populates="cursos")
     versoes: Mapped[list["PPCVersaoDB"]] = relationship(back_populates="curso")
@@ -210,6 +213,22 @@ class ColetaDB(Base):
     iniciada_em: Mapped[datetime] = mapped_column(Momento, index=True)
     status: Mapped[StatusColeta] = mapped_column(_enum(StatusColeta, "status_coleta"))
     detalhe: Mapped[dict[str, Any]] = mapped_column(Json, default=dict)
+
+
+class CursoSugeridoDB(Base):
+    """Curso visto no menu do site e ainda não cadastrado. Cadastrar ou ignorar tira da lista."""
+
+    __tablename__ = "curso_sugerido"
+    __table_args__ = (UniqueConstraint("unidade_id", "url"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    unidade_id: Mapped[int] = mapped_column(ForeignKey("unidade.id", ondelete="CASCADE"))
+    nome: Mapped[str] = mapped_column(String(200))
+    url: Mapped[str] = mapped_column(String(500))
+    visto_em: Mapped[datetime] = mapped_column(Momento)
+    ignorado: Mapped[bool] = mapped_column(default=False)
+
+    unidade: Mapped[UnidadeDB] = relationship()
 
 
 class ExecucaoDB(Base):

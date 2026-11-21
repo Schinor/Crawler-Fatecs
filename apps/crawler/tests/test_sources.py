@@ -47,11 +47,11 @@ SEED_MARILIA_ANTIGO = [
 
 def test_menu_de_cursos_aponta_curso_fora_do_seed(ler_fixture):
     """O caso real: DSM estava no menu "Cursos" de Marília, mas não no seed."""
-    from fatecorg_crawler.sources.base import cursos_fora_do_seed
+    from fatecorg_crawler.sources.base import cursos_nao_cadastrados
 
     unidade = _unidade("marilia", SEED_MARILIA_ANTIGO, MARILIA)
     html = ler_fixture("marilia_gestao-comercial.html")
-    achados = cursos_fora_do_seed(html, f"{MARILIA}/gestao-comercial/", unidade)
+    achados = cursos_nao_cadastrados(html, f"{MARILIA}/gestao-comercial/", unidade)
     assert achados == {
         f"{MARILIA}/desenvolvimento-de-software-multiplataforma/":
             "Desenvolvimento de Software Multiplataforma"
@@ -61,21 +61,21 @@ def test_menu_de_cursos_aponta_curso_fora_do_seed(ler_fixture):
 
 def test_com_o_seed_completo_nao_ha_aviso(ler_fixture):
     from fatecorg_crawler.pipeline import carregar_unidades
-    from fatecorg_crawler.sources.base import cursos_fora_do_seed
+    from fatecorg_crawler.sources.base import cursos_nao_cadastrados
 
     marilia = next(u for u in carregar_unidades() if u.slug == "marilia")
     for fixture, pagina in [
         ("marilia_gestao-comercial.html", "gestao-comercial/"),
         ("marilia_alimentos.html", "tecnologia-em-alimentos/"),
     ]:
-        assert cursos_fora_do_seed(ler_fixture(fixture), f"{MARILIA}/{pagina}", marilia) == {}
+        assert cursos_nao_cadastrados(ler_fixture(fixture), f"{MARILIA}/{pagina}", marilia) == {}
 
 
 def test_pompeia_sem_alarme_falso(ler_fixture):
     from fatecorg_crawler.pipeline import carregar_unidades
-    from fatecorg_crawler.sources.base import cursos_fora_do_seed
+    from fatecorg_crawler.sources.base import cursos_nao_cadastrados
 
     pompeia = next(u for u in carregar_unidades() if u.slug == "pompeia")
     for fixture in ["pompeia_sistemas-inteligentes.html", "pompeia_map.html"]:
         html = ler_fixture(fixture)
-        assert cursos_fora_do_seed(html, "https://www.fatecpompeia.edu.br/", pompeia) == {}
+        assert cursos_nao_cadastrados(html, "https://www.fatecpompeia.edu.br/", pompeia) == {}

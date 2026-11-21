@@ -9,7 +9,13 @@ from sqlalchemy import Engine
 
 from fatecorg_core.db import sessao
 from fatecorg_core.domain import Aviso, Coleta, PPCEncontrado, Unidade
-from fatecorg_core.repositories import AvisoRepo, CatalogoRepo, ColetaRepo, VersaoRepo
+from fatecorg_core.repositories import (
+    AvisoRepo,
+    CatalogoRepo,
+    ColetaRepo,
+    SugestaoRepo,
+    VersaoRepo,
+)
 from fatecorg_core.storage import LocalStorage, Storage
 from fatecorg_crawler.avisos import Atualizacao, AvisoStore, avisos_da_rodada, cursos_lidos
 
@@ -21,6 +27,7 @@ class Sink(Protocol):
     def registrar_coleta(self, coleta: Coleta) -> None: ...
     def atualizar_avisos(self, coletas: list[Coleta]) -> Atualizacao: ...
     def avisos_abertos(self) -> list[Aviso]: ...
+    def registrar_sugestoes(self, unidade_slug: str, achados: dict[str, str]) -> dict[str, str]: ...
 
 
 class JsonlSink:
@@ -64,16 +71,23 @@ class JsonlSink:
     def avisos_abertos(self) -> list[Aviso]:
         return self.avisos.ler()
 
+    def registrar_sugestoes(self, unidade_slug: str, achados: dict[str, str]) -> dict[str, str]:
+        """Sem banco não há cadastro: o terminal mostra o que foi achado."""
+        return achados
+
 
 class RepoSink:
     """Fase 2: metadados no Postgres, arquivos no Garage. Uma transação por operação, para que
     uma falha no meio da rodada não desfaça o que já foi gravado."""
 
-    def __init__(self, engine: Engine, storage: Storage, unidades: list[Unidade]):
+    def __init__(self, engine: Engine, storage: Storage):
         self.engine = engine
         self.storage = storage
-        with sessao(engine) as s:
-            CatalogoRepo(s).sincronizar(unidades)
+
+    def unidades(self) -> list[Unidade]:
+        """O catálogo vem do banco (cadastro pela tela), só unidades e cursos ativos."""
+        with sessao(self.engine) as s:
+            return CatalogoRepo(s).listar()
 
     def sha_conhecido(self, unidade_slug: str, curso_slug: str, sha256: str) -> bool:
         with sessao(self.engine) as s:
@@ -104,6 +118,16 @@ class RepoSink:
     def avisos_abertos(self) -> list[Aviso]:
         with sessao(self.engine) as s:
             return AvisoRepo(s).abertos()
+
+    def registrar_sugestoes(self, unidade_slug: str, achados: dict[str, str]) -> dict[str, str]:
+        """Grava os cursos vistos no site e não cadastrados; devolve os que ficaram na lista."""
+        with sessao(self.engine) as s:
+            repo = SugestaoRepo(s)
+            repo.registrar(unidade_slug, achados, datetime.now(UTC))
+            pendentes = {
+                str(x.url).rstrip("/") for x in repo.listar() if x.unidade_slug == unidade_slug
+            }
+        return {u: n for u, n in achados.items() if u.rstrip("/") in pendentes}
 
 
 def _anexar(caminho: Path, linha: str) -> None:

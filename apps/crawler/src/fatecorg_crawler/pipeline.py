@@ -16,7 +16,7 @@ from fatecorg_crawler.download import ErroDownload, baixar
 from fatecorg_crawler.fetch import BloqueadoPorRobots, Fetcher
 from fatecorg_crawler.sink import Sink
 from fatecorg_crawler.sources import PaginaCurso, adaptador_para
-from fatecorg_crawler.sources.base import cursos_fora_do_seed
+from fatecorg_crawler.sources.base import cursos_nao_cadastrados
 
 SEEDS = Path(__file__).resolve().parents[2] / "seeds" / "unidades.yaml"
 
@@ -45,7 +45,7 @@ class Coletor:
         self.fetcher = fetcher
         self.sink = sink
         # {unidade: {url: nome}} dos cursos que o menu do site tem e o seed não (ver o CLI)
-        self.cursos_fora_do_seed: dict[str, dict[str, str]] = {}
+        self.cursos_nao_cadastrados: dict[str, dict[str, str]] = {}
         self.agora = agora
 
     def coletar_unidade(self, unidade: Unidade) -> list[Coleta]:
@@ -87,8 +87,8 @@ class Coletor:
 
         if unidade.cursos and "html" in resp.content_type:
             # A página já veio: conferir o menu não custa requisição nenhuma
-            novos = cursos_fora_do_seed(resp.texto(), resp.url, unidade)
-            self.cursos_fora_do_seed.setdefault(unidade.slug, {}).update(novos)
+            novos = cursos_nao_cadastrados(resp.texto(), resp.url, unidade)
+            self.cursos_nao_cadastrados.setdefault(unidade.slug, {}).update(novos)
 
         candidatos = [
             c

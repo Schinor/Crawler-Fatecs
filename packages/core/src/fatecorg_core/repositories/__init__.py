@@ -4,11 +4,14 @@ Entram e saem entidades de `domain` (`PPCEncontrado`, `Coleta`, `Aviso`), não l
 para que crawler e API não dependam do formato das tabelas.
 """
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
-from sqlalchemy import Select, and_, func, literal, select, update
+from sqlalchemy import Select, and_, delete, func, literal, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload, undefer
 
 from fatecorg_core.busca import OPCOES_HEADLINE, Trecho, buscar_simples, trechos_do_headline
@@ -16,13 +19,22 @@ from fatecorg_core.db import (
     AvisoDB,
     ColetaDB,
     CursoDB,
+    CursoSugeridoDB,
     NotificacaoDB,
     PPCVersaoDB,
     UnidadeDB,
     vetor_busca,
 )
 from fatecorg_core.db.tabelas import CONFIG_BUSCA
-from fatecorg_core.domain import Aviso, Coleta, PPCEncontrado, TipoDocumento, Unidade
+from fatecorg_core.domain import (
+    Aviso,
+    Coleta,
+    CursoSeed,
+    PPCEncontrado,
+    SugestaoCurso,
+    TipoDocumento,
+    Unidade,
+)
 from fatecorg_core.repositories.execucoes import ColetaJaPedida, ExecucaoRepo, resumo_da_rodada
 from fatecorg_core.repositories.usuarios import (
     EmailJaCadastrado,
@@ -39,44 +51,78 @@ class UnidadeDesconhecida(LookupError):
     pass
 
 
+class UnidadeJaExiste(ValueError):
+    pass
+
+
+class CursoJaExiste(ValueError):
+    pass
+
+
+class PaginaForaDoSite(ValueError):
+    """A página do curso precisa estar no mesmo domínio do site da unidade."""
+
+
+def slug_de(nome: str) -> str:
+    """'CST em Gestão Comercial' → 'cst-em-gestao-comercial' (máximo de 100 caracteres)."""
+    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-")[:100] or "curso"
+
+
+def _host(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
+
+
+def _para_unidade(u: UnidadeDB, somente_ativos: bool) -> Unidade:
+    cursos = [c for c in u.cursos if c.ativo or not somente_ativos]
+    return Unidade.model_validate(
+        {
+            "slug": u.slug,
+            "nome": u.nome,
+            "cidade": u.cidade,
+            "site_url": u.site_url,
+            "plataforma": u.plataforma,
+            "ativa": u.ativa,
+            "cursos": [
+                {"slug": c.slug, "nome": c.nome, "url": c.pagina_url or u.site_url,
+                 "ativo": c.ativo}
+                for c in sorted(cursos, key=lambda c: c.slug)
+            ],
+        }
+    )  # fmt: skip
+
+
 class CatalogoRepo:
-    """Unidades e cursos. O seed (`unidades.yaml`) é a fonte; o banco espelha."""
+    """Unidades e cursos. Desde 22/11/2026 o banco é a fonte (cadastro pela tela); o seed YAML
+    só faz a carga inicial (`sincronizar`, pelo `fatecorg-crawler semear`)."""
 
     def __init__(self, s: Session):
         self.s = s
 
-    def sincronizar(self, unidades: list[Unidade]) -> None:
-        """Cria ou atualiza unidades e cursos do seed. Nunca apaga: o histórico depende deles."""
+    def sincronizar(self, unidades: list[Unidade], *, sobrescrever: bool = True) -> None:
+        """Carrega unidades e cursos (do seed). Nunca apaga: o histórico depende deles.
+
+        Com `sobrescrever=False`, só cria o que falta: o que foi editado na tela fica como está.
+        """
         for u in unidades:
-            db = self.unidade(u.slug) or UnidadeDB(slug=u.slug)
-            db.nome, db.cidade, db.site_url = u.nome, u.cidade, str(u.site_url)
-            db.plataforma, db.ativa = u.plataforma, u.ativa
+            db = self.unidade(u.slug)
+            nova = db is None
+            if db is None:
+                db = UnidadeDB(slug=u.slug)
+            if nova or sobrescrever:
+                db.nome, db.cidade, db.site_url = u.nome, u.cidade, str(u.site_url)
+                db.plataforma, db.ativa = u.plataforma, u.ativa
             self.s.add(db)
             self.s.flush()
             for c in u.cursos:
-                self.curso(u.slug, c.slug, c.nome, str(c.url))
+                self.curso(u.slug, c.slug, c.nome, str(c.url), atualizar=sobrescrever)
 
-    def listar(self) -> list[Unidade]:
-        unidades = self.s.scalars(
-            select(UnidadeDB).options(selectinload(UnidadeDB.cursos)).order_by(UnidadeDB.slug)
-        )
-        return [
-            Unidade.model_validate(
-                {
-                    "slug": u.slug,
-                    "nome": u.nome,
-                    "cidade": u.cidade,
-                    "site_url": u.site_url,
-                    "plataforma": u.plataforma,
-                    "ativa": u.ativa,
-                    "cursos": [
-                        {"slug": c.slug, "nome": c.nome, "url": c.pagina_url or u.site_url}
-                        for c in sorted(u.cursos, key=lambda c: c.slug)
-                    ],
-                }
-            )  # fmt: skip
-            for u in unidades
-        ]
+    def listar(self, *, somente_ativos: bool = True) -> list[Unidade]:
+        """Unidades e cursos. Por padrão, só os ativos (o que o crawler visita e o site mostra)."""
+        q = select(UnidadeDB).options(selectinload(UnidadeDB.cursos)).order_by(UnidadeDB.slug)
+        if somente_ativos:
+            q = q.where(UnidadeDB.ativa.is_(True))
+        return [_para_unidade(u, somente_ativos) for u in self.s.scalars(q)]
 
     def curso_existente(self, unidade_slug: str, curso_slug: str) -> CursoDB | None:
         return self.s.scalar(
@@ -94,8 +140,14 @@ class CatalogoRepo:
         curso_slug: str,
         nome: str | None = None,
         pagina_url: str | None = None,
+        *,
+        atualizar: bool = False,
     ) -> CursoDB:
-        """Busca o curso; cria se não existir (o adaptador pode descobrir cursos fora do seed)."""
+        """Busca o curso; cria se não existir (o adaptador pode descobrir cursos não cadastrados).
+
+        Um curso que já existe só muda com `atualizar=True`: o crawler nunca desfaz o que foi
+        editado na tela.
+        """
         unidade = self.unidade(unidade_slug)
         if unidade is None:
             raise UnidadeDesconhecida(f"unidade '{unidade_slug}' não está no banco")
@@ -103,14 +155,158 @@ class CatalogoRepo:
             select(CursoDB).where(CursoDB.unidade_id == unidade.id, CursoDB.slug == curso_slug)
         )
         if curso is None:
-            curso = CursoDB(unidade=unidade, slug=curso_slug, nome=nome or curso_slug)
+            curso = CursoDB(
+                unidade=unidade, slug=curso_slug, nome=nome or curso_slug, pagina_url=pagina_url,
+                ativo=True,
+            )  # fmt: skip
             self.s.add(curso)
-        elif nome:
-            curso.nome = nome
-        if pagina_url:
-            curso.pagina_url = pagina_url
+        elif atualizar:
+            if nome:
+                curso.nome = nome
+            if pagina_url:
+                curso.pagina_url = pagina_url
         self.s.flush()
         return curso
+
+    # --- Cadastro pela tela (admin do polo) ---
+
+    def criar_unidade(self, u: Unidade) -> Unidade:
+        if self.unidade(u.slug) is not None:
+            raise UnidadeJaExiste(u.slug)
+        db = UnidadeDB(
+            slug=u.slug, nome=u.nome, cidade=u.cidade, site_url=str(u.site_url),
+            plataforma=u.plataforma, ativa=True,
+        )  # fmt: skip
+        self.s.add(db)
+        self.s.flush()
+        self.s.refresh(db, ["cursos"])
+        return _para_unidade(db, somente_ativos=False)
+
+    def atualizar_unidade(self, slug: str, **campos: Any) -> Unidade | None:
+        """Campos: nome, cidade, site_url, plataforma, ativa (só os que vierem)."""
+        db = self.unidade(slug)
+        if db is None:
+            return None
+        for chave, valor in campos.items():
+            if valor is not None:
+                setattr(db, chave, str(valor) if chave == "site_url" else valor)
+        self.s.flush()
+        return _para_unidade(db, somente_ativos=False)
+
+    def _conferir_pagina(self, unidade: UnidadeDB, url: str, ignorar_id: int | None = None):
+        if _host(url) != _host(unidade.site_url):
+            raise PaginaForaDoSite(f"a página precisa estar em {_host(unidade.site_url)}")
+        normal = url.rstrip("/")
+        for c in unidade.cursos:
+            if c.id != ignorar_id and (c.pagina_url or "").rstrip("/") == normal:
+                raise CursoJaExiste(c.nome)
+
+    def criar_curso(self, unidade_slug: str, nome: str, url: str) -> CursoSeed:
+        """Curso novo; o slug sai do nome. Tira o curso da lista de sugestões, se estava lá."""
+        unidade = self.unidade(unidade_slug)
+        if unidade is None:
+            raise UnidadeDesconhecida(unidade_slug)
+        self._conferir_pagina(unidade, url)
+        existentes = {c.slug for c in unidade.cursos}
+        base = slug_de(nome)
+        slug, n = base, 2
+        while slug in existentes:
+            slug, n = f"{base[:96]}-{n}", n + 1
+        db = CursoDB(unidade=unidade, slug=slug, nome=nome, pagina_url=url, ativo=True)
+        self.s.add(db)
+        self.s.execute(
+            delete(CursoSugeridoDB).where(
+                CursoSugeridoDB.unidade_id == unidade.id,
+                func.rtrim(CursoSugeridoDB.url, "/") == url.rstrip("/"),
+            )
+        )
+        self.s.flush()
+        return CursoSeed.model_validate({"slug": db.slug, "nome": db.nome, "url": url})
+
+    def atualizar_curso(
+        self,
+        unidade_slug: str,
+        curso_slug: str,
+        *,
+        nome: str | None = None,
+        url: str | None = None,
+        ativo: bool | None = None,
+    ) -> CursoSeed | None:
+        db = self.curso_existente(unidade_slug, curso_slug)
+        if db is None:
+            return None
+        if url is not None:
+            self._conferir_pagina(db.unidade, url, ignorar_id=db.id)
+            db.pagina_url = url
+        if nome is not None:
+            db.nome = nome
+        if ativo is not None:
+            db.ativo = ativo
+        self.s.flush()
+        return CursoSeed.model_validate(
+            {"slug": db.slug, "nome": db.nome, "url": db.pagina_url or db.unidade.site_url,
+             "ativo": db.ativo}
+        )  # fmt: skip
+
+
+class SugestaoRepo:
+    """Cursos vistos no menu do site e não cadastrados (o crawler grava; o admin decide)."""
+
+    def __init__(self, s: Session):
+        self.s = s
+
+    def registrar(self, unidade_slug: str, achados: dict[str, str], agora: datetime) -> int:
+        """Grava ou renova cada sugestão; ignora as já cadastradas e as que o admin dispensou."""
+        unidade = CatalogoRepo(self.s).unidade(unidade_slug)
+        if unidade is None or not achados:
+            return 0
+        cadastradas = {(c.pagina_url or "").rstrip("/") for c in unidade.cursos}
+        existentes = {
+            s.url.rstrip("/"): s
+            for s in self.s.scalars(
+                select(CursoSugeridoDB).where(CursoSugeridoDB.unidade_id == unidade.id)
+            )
+        }
+        novas = 0
+        for url, nome in achados.items():
+            chave = url.rstrip("/")
+            if chave in cadastradas:
+                continue
+            if chave in existentes:
+                existentes[chave].visto_em = agora
+                continue
+            self.s.add(
+                CursoSugeridoDB(
+                    unidade_id=unidade.id, nome=nome[:200], url=url[:500], visto_em=agora,
+                    ignorado=False,
+                )
+            )  # fmt: skip
+            novas += 1
+        self.s.flush()
+        return novas
+
+    def listar(self) -> list[SugestaoCurso]:
+        q = (
+            select(CursoSugeridoDB)
+            .options(joinedload(CursoSugeridoDB.unidade))
+            .where(CursoSugeridoDB.ignorado.is_(False))
+            .order_by(CursoSugeridoDB.visto_em.desc(), CursoSugeridoDB.id)
+        )
+        return [
+            SugestaoCurso(
+                id=s.id, unidade_slug=s.unidade.slug, nome=s.nome, url=s.url,  # type: ignore[arg-type]
+                visto_em=s.visto_em if s.visto_em.tzinfo else s.visto_em.replace(tzinfo=UTC),
+            )
+            for s in self.s.scalars(q)
+        ]  # fmt: skip
+
+    def ignorar(self, sugestao_id: int) -> bool:
+        db = self.s.get(CursoSugeridoDB, sugestao_id)
+        if db is None:
+            return False
+        db.ignorado = True
+        self.s.flush()
+        return True
 
 
 @dataclass
@@ -587,6 +783,11 @@ def _para_aviso(a: AvisoDB) -> Aviso:
 
 
 __all__ = [
+    "slug_de",
+    "UnidadeJaExiste",
+    "SugestaoRepo",
+    "PaginaForaDoSite",
+    "CursoJaExiste",
     "AvisoRepo",
     "AvisosAtualizados",
     "CatalogoRepo",

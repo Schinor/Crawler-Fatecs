@@ -1354,6 +1354,391 @@
           }
         }
       }
+    },
+    "/cadastro": {
+      "get": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Listar Cadastro",
+        "description": "Todas as unidades e cursos, inclusive os inativos (fora da coleta).",
+        "operationId": "listar_cadastro_cadastro_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Unidade"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Cadastro Cadastro Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/cadastro/unidades": {
+      "post": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Criar Unidade",
+        "description": "Unidade nova, sem cursos: na primeira coleta o crawler procura os cursos no site e os\nsugere (ou cadastre-os aqui).",
+        "operationId": "criar_unidade_cadastro_unidades_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaUnidade"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unidade"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/cadastro/unidades/{unidade}": {
+      "patch": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Mudar Unidade",
+        "operationId": "mudar_unidade_cadastro_unidades__unidade__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unidade",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+              "title": "Unidade"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MudancaUnidade"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unidade"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cadastro/unidades/{unidade}/cursos": {
+      "post": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Criar Curso",
+        "description": "A página precisa estar no domínio do site da unidade: o cadastro não aponta o crawler para\noutros sites. Se o curso estava nas sugestões, sai de lá.",
+        "operationId": "criar_curso_cadastro_unidades__unidade__cursos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unidade",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+              "title": "Unidade"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovoCurso"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursoSeed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/cadastro/unidades/{unidade}/cursos/{curso}": {
+      "patch": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Mudar Curso",
+        "description": "Nome, página e ativo. Inativo: o crawler deixa de visitar; o histórico continua.",
+        "operationId": "mudar_curso_cadastro_unidades__unidade__cursos__curso__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unidade",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+              "title": "Unidade"
+            }
+          },
+          {
+            "name": "curso",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+              "title": "Curso"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MudancaCurso"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursoSeed"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/cadastro/sugestoes": {
+      "get": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Listar Sugestoes",
+        "description": "Cursos que o menu do site lista e que não estão cadastrados (achados na coleta).",
+        "operationId": "listar_sugestoes_cadastro_sugestoes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SugestaoCurso"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Sugestoes Cadastro Sugestoes Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/cadastro/sugestoes/{sugestao_id}/ignorar": {
+      "post": {
+        "tags": [
+          "cadastro"
+        ],
+        "summary": "Ignorar Sugestao",
+        "operationId": "ignorar_sugestao_cadastro_sugestoes__sugestao_id__ignorar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sugestao_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Sugestao Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1620,6 +2005,11 @@
             "minLength": 1,
             "format": "uri",
             "title": "Url"
+          },
+          "ativo": {
+            "type": "boolean",
+            "title": "Ativo",
+            "default": true
           }
         },
         "type": "object",
@@ -1629,7 +2019,7 @@
           "url"
         ],
         "title": "CursoSeed",
-        "description": "Curso cadastrado no seed, com a página onde a unidade publica seus documentos."
+        "description": "Curso cadastrado (no banco; o seed YAML só faz a carga inicial), com a página onde a\nunidade publica seus documentos. Inativo: fora da coleta, com o histórico preservado."
       },
       "Execucao": {
         "properties": {
@@ -1849,6 +2239,117 @@
         "title": "MudancaConta",
         "description": "Só os campos enviados mudam. `unidade: null` tira a unidade (não vale para coordenador)."
       },
+      "MudancaCurso": {
+        "properties": {
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "ativo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ativo"
+          }
+        },
+        "type": "object",
+        "title": "MudancaCurso"
+      },
+      "MudancaUnidade": {
+        "properties": {
+          "nome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nome"
+          },
+          "cidade": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cidade"
+          },
+          "site_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Url"
+          },
+          "plataforma": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plataforma"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ativa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ativa"
+          }
+        },
+        "type": "object",
+        "title": "MudancaUnidade"
+      },
       "NovaConta": {
         "properties": {
           "email": {
@@ -1887,6 +2388,71 @@
           "perfil"
         ],
         "title": "NovaConta"
+      },
+      "NovaUnidade": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Slug",
+            "description": "Identificador curto, ex.: garca"
+          },
+          "nome": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Nome"
+          },
+          "cidade": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Cidade"
+          },
+          "site_url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Site Url"
+          },
+          "plataforma": {
+            "$ref": "#/components/schemas/Plataforma",
+            "default": "generico"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "nome",
+          "cidade",
+          "site_url"
+        ],
+        "title": "NovaUnidade"
+      },
+      "NovoCurso": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Nome"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Url",
+            "description": "Página do curso no site da unidade"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nome",
+          "url"
+        ],
+        "title": "NovoCurso"
       },
       "OrigemExecucao": {
         "type": "string",
@@ -2113,6 +2679,44 @@
           "nao_pdf"
         ],
         "title": "StatusColeta"
+      },
+      "SugestaoCurso": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "unidade_slug": {
+            "type": "string",
+            "title": "Unidade Slug"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2083,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Url"
+          },
+          "visto_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Visto Em"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "unidade_slug",
+          "nome",
+          "url",
+          "visto_em"
+        ],
+        "title": "SugestaoCurso",
+        "description": "Curso que o menu do site da unidade lista e que não está cadastrado (achado na coleta)."
       },
       "TipoAviso": {
         "type": "string",

@@ -393,6 +393,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cadastro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Cadastro
+         * @description Todas as unidades e cursos, inclusive os inativos (fora da coleta).
+         */
+        get: operations["listar_cadastro_cadastro_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cadastro/unidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Criar Unidade
+         * @description Unidade nova, sem cursos: na primeira coleta o crawler procura os cursos no site e os
+         *     sugere (ou cadastre-os aqui).
+         */
+        post: operations["criar_unidade_cadastro_unidades_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cadastro/unidades/{unidade}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mudar Unidade */
+        patch: operations["mudar_unidade_cadastro_unidades__unidade__patch"];
+        trace?: never;
+    };
+    "/cadastro/unidades/{unidade}/cursos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Criar Curso
+         * @description A página precisa estar no domínio do site da unidade: o cadastro não aponta o crawler para
+         *     outros sites. Se o curso estava nas sugestões, sai de lá.
+         */
+        post: operations["criar_curso_cadastro_unidades__unidade__cursos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cadastro/unidades/{unidade}/cursos/{curso}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mudar Curso
+         * @description Nome, página e ativo. Inativo: o crawler deixa de visitar; o histórico continua.
+         */
+        patch: operations["mudar_curso_cadastro_unidades__unidade__cursos__curso__patch"];
+        trace?: never;
+    };
+    "/cadastro/sugestoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar Sugestoes
+         * @description Cursos que o menu do site lista e que não estão cadastrados (achados na coleta).
+         */
+        get: operations["listar_sugestoes_cadastro_sugestoes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cadastro/sugestoes/{sugestao_id}/ignorar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ignorar Sugestao */
+        post: operations["ignorar_sugestao_cadastro_sugestoes__sugestao_id__ignorar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -517,7 +653,8 @@ export interface components {
         };
         /**
          * CursoSeed
-         * @description Curso cadastrado no seed, com a página onde a unidade publica seus documentos.
+         * @description Curso cadastrado (no banco; o seed YAML só faz a carga inicial), com a página onde a
+         *     unidade publica seus documentos. Inativo: fora da coleta, com o histórico preservado.
          */
         CursoSeed: {
             /** Slug */
@@ -529,6 +666,11 @@ export interface components {
              * Format: uri
              */
             url: string;
+            /**
+             * Ativo
+             * @default true
+             */
+            ativo: boolean;
         };
         /**
          * Execucao
@@ -593,6 +735,27 @@ export interface components {
             /** Ativo */
             ativo?: boolean | null;
         };
+        /** MudancaCurso */
+        MudancaCurso: {
+            /** Nome */
+            nome?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Ativo */
+            ativo?: boolean | null;
+        };
+        /** MudancaUnidade */
+        MudancaUnidade: {
+            /** Nome */
+            nome?: string | null;
+            /** Cidade */
+            cidade?: string | null;
+            /** Site Url */
+            site_url?: string | null;
+            plataforma?: components["schemas"]["Plataforma"] | null;
+            /** Ativa */
+            ativa?: boolean | null;
+        };
         /** NovaConta */
         NovaConta: {
             /** Email */
@@ -602,6 +765,36 @@ export interface components {
             perfil: components["schemas"]["Perfil"];
             /** Unidade */
             unidade?: string | null;
+        };
+        /** NovaUnidade */
+        NovaUnidade: {
+            /**
+             * Slug
+             * @description Identificador curto, ex.: garca
+             */
+            slug: string;
+            /** Nome */
+            nome: string;
+            /** Cidade */
+            cidade: string;
+            /**
+             * Site Url
+             * Format: uri
+             */
+            site_url: string;
+            /** @default generico */
+            plataforma: components["schemas"]["Plataforma"];
+        };
+        /** NovoCurso */
+        NovoCurso: {
+            /** Nome */
+            nome: string;
+            /**
+             * Url
+             * Format: uri
+             * @description Página do curso no site da unidade
+             */
+            url: string;
         };
         /**
          * OrigemExecucao
@@ -693,6 +886,28 @@ export interface components {
          * @enum {string}
          */
         StatusColeta: "novo_ppc" | "sem_mudanca" | "sem_ppc" | "erro_http" | "erro_drive" | "nao_pdf";
+        /**
+         * SugestaoCurso
+         * @description Curso que o menu do site da unidade lista e que não está cadastrado (achado na coleta).
+         */
+        SugestaoCurso: {
+            /** Id */
+            id: number;
+            /** Unidade Slug */
+            unidade_slug: string;
+            /** Nome */
+            nome: string;
+            /**
+             * Url
+             * Format: uri
+             */
+            url: string;
+            /**
+             * Visto Em
+             * Format: date-time
+             */
+            visto_em: string;
+        };
         /**
          * TipoAviso
          * @description Problema que impede a coleta e precisa de ação humana. Aparece como aviso no front-end.
@@ -1745,6 +1960,357 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ContaComSenha"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_cadastro_cadastro_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unidade"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    criar_unidade_cadastro_unidades_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaUnidade"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unidade"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mudar_unidade_cadastro_unidades__unidade__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unidade: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MudancaUnidade"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unidade"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    criar_curso_cadastro_unidades__unidade__cursos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unidade: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoCurso"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursoSeed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mudar_curso_cadastro_unidades__unidade__cursos__curso__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unidade: string;
+                curso: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MudancaCurso"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursoSeed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listar_sugestoes_cadastro_sugestoes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SugestaoCurso"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ignorar_sugestao_cadastro_sugestoes__sugestao_id__ignorar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sugestao_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

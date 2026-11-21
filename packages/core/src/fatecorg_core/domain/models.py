@@ -35,11 +35,23 @@ class StatusColeta(StrEnum):
 
 
 class CursoSeed(BaseModel):
-    """Curso cadastrado no seed, com a página onde a unidade publica seus documentos."""
+    """Curso cadastrado (no banco; o seed YAML só faz a carga inicial), com a página onde a
+    unidade publica seus documentos. Inativo: fora da coleta, com o histórico preservado."""
 
     slug: str
     nome: str
     url: HttpUrl
+    ativo: bool = True
+
+
+class SugestaoCurso(BaseModel):
+    """Curso que o menu do site da unidade lista e que não está cadastrado (achado na coleta)."""
+
+    id: int
+    unidade_slug: str
+    nome: str
+    url: HttpUrl
+    visto_em: datetime
 
 
 class Unidade(BaseModel):

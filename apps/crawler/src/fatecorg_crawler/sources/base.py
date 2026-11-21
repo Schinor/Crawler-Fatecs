@@ -49,7 +49,7 @@ def _normal(url: str) -> str:
     return f"{partes.netloc.lower()}{partes.path.rstrip('/')}"
 
 
-def cursos_fora_do_seed(html: str, base_url: str, unidade: Unidade) -> dict[str, str]:
+def cursos_nao_cadastrados(html: str, base_url: str, unidade: Unidade) -> dict[str, str]:
     """Cursos que o menu do site lista ao lado dos cursos do seed, mas que o seed não tem.
 
     Olha só as listas (<ul>/<ol>) em que pelo menos metade dos links são cursos do seed: é o menu

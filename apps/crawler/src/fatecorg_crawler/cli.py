@@ -13,7 +13,7 @@ import typer
 from fatecorg_core.db import sessao
 from fatecorg_core.domain import Aviso, Coleta, OrigemExecucao, StatusColeta, Unidade
 from fatecorg_core.notificacoes import NotificacaoSettings, despachar_pendentes, enviar_email
-from fatecorg_core.repositories import ExecucaoRepo
+from fatecorg_core.repositories import CatalogoRepo, ExecucaoRepo
 from fatecorg_crawler.agendamento import (
     CODIGO_NADA_LIDO,
     fim_do_log,
@@ -45,12 +45,15 @@ def _abrir_sink(settings: CrawlerSettings, escolha: str | None) -> Sink:
         from fatecorg_core.db import criar_engine
         from fatecorg_core.storage import S3Storage
 
-        return RepoSink(criar_engine(), S3Storage(), carregar_unidades())
+        return RepoSink(criar_engine(), S3Storage())
     raise typer.BadParameter(f"sink '{escolha}' desconhecido (use jsonl ou banco)")
 
 
-def _escolher(unidade: str | None, todas: bool) -> list[Unidade]:
-    unidades = carregar_unidades()
+def _escolher(unidade: str | None, todas: bool, saida: Sink | None = None) -> list[Unidade]:
+    """Com o banco, o catálogo vem dele (cadastro pela tela); sem banco, do seed YAML."""
+    unidades = saida.unidades() if isinstance(saida, RepoSink) else carregar_unidades()
+    if isinstance(saida, RepoSink) and not unidades:
+        raise typer.BadParameter("o catálogo do banco está vazio: rode fatecorg-crawler semear")
     if todas:
         return [u for u in unidades if u.ativa]
     escolhidas = [u for u in unidades if u.slug == unidade]
@@ -61,9 +64,12 @@ def _escolher(unidade: str | None, todas: bool) -> list[Unidade]:
 
 
 @app.command()
-def unidades() -> None:
-    """Lista as unidades cadastradas no seed."""
-    for u in carregar_unidades():
+def unidades(sink: OpcaoSink = None) -> None:
+    """Lista as unidades: do banco com `--sink banco`, senão do seed YAML."""
+    settings = CrawlerSettings()
+    saida = _abrir_sink(settings, sink)
+    lista = saida.unidades() if isinstance(saida, RepoSink) else carregar_unidades()
+    for u in lista:
         typer.echo(f"{u.slug:<20} {u.plataforma:<14} {u.site_url}  ({len(u.cursos)} cursos)")
 
 
@@ -99,11 +105,11 @@ def _coletar(settings: CrawlerSettings, saida: Sink, unidades: list[Unidade]) ->
                 typer.echo(f"  {c.status:<12} {c.curso_nome[:45]:<45} {extra:<10} {erro}")
     resumo = Counter(c.status.value for c in coletas)
     typer.echo(f"\n{dict(resumo)} em {time.monotonic() - inicio:.0f}s")
-    for slug, cursos in coletor.cursos_fora_do_seed.items():
-        for url, nome in cursos.items():
+    for slug, cursos in coletor.cursos_nao_cadastrados.items():
+        for url, nome in saida.registrar_sugestoes(slug, cursos).items():
             typer.secho(
-                f"Curso no site fora do seed: {slug} · {nome} ({url}). "
-                "Inclua em apps/crawler/seeds/unidades.yaml para coletá-lo.",
+                f"Curso no site e não cadastrado: {slug} · {nome} ({url}). "
+                "Cadastre em Cadastro (site) para coletá-lo.",
                 fg=typer.colors.YELLOW,
             )
     _notificar(saida.atualizar_avisos(coletas))
@@ -133,7 +139,7 @@ def run(
         raise typer.BadParameter("use --unidade <slug> ou --todas")
     settings = CrawlerSettings()
     saida = _abrir_sink(settings, sink)
-    escolhidas = _escolher(unidade, todas)
+    escolhidas = _escolher(unidade, todas, saida)
     if not isinstance(saida, RepoSink):
         coletas = _coletar(settings, saida, escolhidas)
     else:
@@ -191,7 +197,7 @@ def atender(
             coletas: list[Coleta] = []
             erro = None
             try:
-                unidades = _escolher(pedido.unidade_slug, pedido.unidade_slug is None)
+                unidades = _escolher(pedido.unidade_slug, pedido.unidade_slug is None, saida)
                 coletas = _coletar(settings, saida, unidades)
             except (typer.BadParameter, OSError, RuntimeError, ValueError) as e:
                 # Um pedido que falha não derruba o worker: fica registrado e a fila segue
@@ -286,9 +292,32 @@ def importar() -> None:
     destino = _abrir_sink(settings, "banco")
     if not isinstance(destino, RepoSink):
         raise typer.BadParameter("importar só grava no banco (--sink banco)")
+    _semear(destino, sobrescrever=False)  # as versões precisam das unidades no banco
     total = importar_dados(JsonlSink(settings.data_dir), destino)
     for nome, n in sorted(total.items()):
         typer.echo(f"{nome:<22} {n}")
+
+
+def _semear(destino: RepoSink, *, sobrescrever: bool) -> None:
+    with sessao(destino.engine) as s:
+        CatalogoRepo(s).sincronizar(carregar_unidades(), sobrescrever=sobrescrever)
+
+
+@app.command()
+def semear(
+    sobrescrever: Annotated[
+        bool, typer.Option("--sobrescrever", help="volta nomes e páginas ao que está no YAML")
+    ] = False,
+) -> None:
+    """Carga inicial do catálogo: copia do seed YAML para o banco as unidades e os cursos que
+    faltam. O que já existe (e foi editado na tela) fica como está, salvo com --sobrescrever."""
+    destino = _abrir_sink(CrawlerSettings(), "banco")
+    if not isinstance(destino, RepoSink):
+        raise typer.BadParameter("semear só grava no banco")
+    _semear(destino, sobrescrever=sobrescrever)
+    with sessao(destino.engine) as s:
+        lista = CatalogoRepo(s).listar(somente_ativos=False)
+    typer.echo(f"{len(lista)} unidade(s), {sum(len(u.cursos) for u in lista)} curso(s) no banco.")
 
 
 @app.command()

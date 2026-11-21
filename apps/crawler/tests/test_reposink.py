@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, func, select, text
 
 from fatecorg_core.db import Base, ColetaDB, sessao
 from fatecorg_core.domain import StatusColeta, TipoAviso, Unidade
-from fatecorg_core.repositories import NotificacaoRepo, VersaoRepo
+from fatecorg_core.repositories import CatalogoRepo, NotificacaoRepo, VersaoRepo
 from fatecorg_core.storage import LocalStorage
 from fatecorg_crawler.importar import indexar_textos
 from fatecorg_crawler.pipeline import Coletor
@@ -32,7 +32,9 @@ def montar(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'banco.db'}")
     Base.metadata.create_all(engine)
     storage = LocalStorage(tmp_path / "garage")
-    return engine, storage, RepoSink(engine, storage, [UNIDADE])
+    with sessao(engine) as s:
+        CatalogoRepo(s).sincronizar([UNIDADE])
+    return engine, storage, RepoSink(engine, storage)
 
 
 def handler(pdf: bytes):
@@ -175,7 +177,7 @@ def test_worker_atende_o_pedido_do_site_e_registra_a_rodada(
     responder = handler(pdf_com_texto("Matriz curricular " * 50))
     monkeypatch.setattr(cli, "CrawlerSettings", lambda: settings)
     monkeypatch.setattr(cli, "_abrir_sink", lambda _s, _e: sink)
-    monkeypatch.setattr(cli, "_escolher", lambda _u, _t: [UNIDADE])
+    monkeypatch.setattr(cli, "_escolher", lambda *_: [UNIDADE])
     monkeypatch.setattr(cli, "Fetcher", lambda _s: fazer_fetcher(responder))
     r = CliRunner().invoke(cli.app, ["atender", "--uma-vez"])
     assert r.exit_code == 0, r.output
@@ -185,3 +187,63 @@ def test_worker_atende_o_pedido_do_site_e_registra_a_rodada(
     assert feito.situacao is SituacaoExecucao.CONCLUIDA
     assert (feito.cursos_lidos, feito.versoes_novas, feito.falhas) == (2, 1, 0)
     assert feito.iniciada_em is not None and feito.terminada_em is not None
+
+
+def test_catalogo_vem_do_banco_e_a_coleta_nao_desfaz_edicao_da_tela(
+    tmp_path, settings, fazer_fetcher, pdf_com_texto
+):
+    """Inversão de 22/11: o crawler lê o catálogo do banco e nunca reescreve um curso existente."""
+    engine, _, sink = montar(tmp_path)
+    with sessao(engine) as s:
+        catalogo = CatalogoRepo(s)
+        catalogo.atualizar_curso("marilia", "alimentos", nome="Tecnologia em Alimentos (editado)")
+        catalogo.atualizar_curso("marilia", "vazio", ativo=False)
+    (unidade,) = sink.unidades()
+    assert [c.slug for c in unidade.cursos] == ["alimentos"]  # o inativo sai da coleta
+    settings.dominios_arquivos = ["b.net"]
+    with fazer_fetcher(handler(pdf_com_texto("Matriz curricular " * 50))) as f:
+        coletas = Coletor(settings, f, sink).coletar_unidade(unidade)
+    assert {c.curso_slug for c in coletas} == {"alimentos"}
+    with sessao(engine) as s:
+        (u,) = CatalogoRepo(s).listar(somente_ativos=False)
+    nomes = {c.slug: (c.nome, c.ativo) for c in u.cursos}
+    assert nomes["alimentos"] == ("Tecnologia em Alimentos (editado)", True)
+    assert nomes["vazio"][1] is False
+
+
+def test_curso_no_menu_e_nao_cadastrado_vira_sugestao(tmp_path):
+    from datetime import UTC, datetime
+
+    from fatecorg_core.repositories import SugestaoRepo
+
+    engine, _, sink = montar(tmp_path)
+    achados = {
+        "https://fatec.br/dsm/": "Desenvolvimento de Software Multiplataforma",
+        "https://fatec.br/alimentos/": "Alimentos",  # já cadastrado: não sugere
+    }
+    pendentes = sink.registrar_sugestoes("marilia", achados)
+    assert list(pendentes) == ["https://fatec.br/dsm/"]
+    with sessao(engine) as s:
+        (sugestao,) = SugestaoRepo(s).listar()
+        SugestaoRepo(s).ignorar(sugestao.id)
+    assert sink.registrar_sugestoes("marilia", achados) == {}  # ignorada não volta
+    with sessao(engine) as s:
+        SugestaoRepo(s).registrar("marilia", {"https://fatec.br/gc/": "Gestão Comercial"},
+                                  datetime.now(UTC))  # fmt: skip
+        CatalogoRepo(s).criar_curso("marilia", "Gestão Comercial", "https://fatec.br/gc")
+        assert SugestaoRepo(s).listar() == []  # cadastrar tira da lista
+
+
+def test_semear_so_cria_o_que_falta(tmp_path):
+    engine, _, _ = montar(tmp_path)
+    with sessao(engine) as s:
+        CatalogoRepo(s).atualizar_curso("marilia", "alimentos", nome="Editado na tela")
+    renomeada = UNIDADE.model_copy(
+        update={"cursos": [*UNIDADE.cursos, UNIDADE.cursos[0].model_copy(update={"slug": "novo"})]}
+    )
+    with sessao(engine) as s:
+        CatalogoRepo(s).sincronizar([renomeada], sobrescrever=False)
+        (u,) = CatalogoRepo(s).listar()
+    nomes = {c.slug: c.nome for c in u.cursos}
+    assert nomes["alimentos"] == "Editado na tela"
+    assert "novo" in nomes
