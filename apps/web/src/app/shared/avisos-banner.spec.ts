@@ -20,7 +20,10 @@ describe('AvisosBanner', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('h2')?.textContent).toContain('1 documento precisa');
-    const enviar = [...el.querySelectorAll('a')].find((a) => a.textContent === 'enviar o arquivo');
+    // O nome do link inclui o curso: na lista de links do leitor de tela, cada aviso é distinguível
+    const enviar = [...el.querySelectorAll('a')].find((a) =>
+      a.textContent?.startsWith('enviar o arquivo de '),
+    );
     expect(enviar?.getAttribute('href')).toBe(
       '/enviar?unidade=pompeia&curso=sistemas-inteligentes&tipo=ppc',
     );

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { configurar, responder } from '../../testes/configurar';
 import { UNIDADES, versao } from '../../testes/dados';
+import { Anuncio } from '../../core/anuncio';
 import { Busca } from './busca';
 
 describe('Busca', () => {
@@ -45,6 +46,14 @@ describe('Busca', () => {
     expect(el.querySelector('h2 a')?.getAttribute('href')).toBe(
       '/unidades/marilia/cursos/alimentos',
     );
+  });
+
+  it('avisa o leitor de tela quantos documentos achou', async () => {
+    const { http, fixture } = montar('estagio');
+    responder(http, '/busca', [{ versao: versao(), relevancia: 1, trechos: [] }]);
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(TestBed.inject(Anuncio).mensagem()).toBe('1 documento encontrado');
   });
 
   it('manda os filtros para a API', async () => {

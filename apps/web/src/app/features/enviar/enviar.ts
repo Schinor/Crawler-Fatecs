@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -56,7 +56,21 @@ export class Enviar {
     () => this.unidades().find((u) => u.slug === this.unidadeEscolhida())?.cursos ?? [],
   );
 
+  private readonly tituloSucesso = viewChild<ElementRef<HTMLElement>>('tituloSucesso');
+  private readonly campoArquivo = viewChild<ElementRef<HTMLInputElement>>('campoArquivo');
+  private voltarAoFormulario = false;
+
   constructor() {
+    // Sucesso: o foco vai para a confirmação (o leitor de tela lê "Documento recebido")
+    effect(() => this.tituloSucesso()?.nativeElement.focus());
+    // "Enviar outro": o foco volta ao campo de arquivo, o único que precisa mudar
+    effect(() => {
+      const campo = this.campoArquivo();
+      if (campo && this.voltarAoFormulario) {
+        this.voltarAoFormulario = false;
+        campo.nativeElement.focus();
+      }
+    });
     // Vindo do banner de avisos: /enviar?unidade=pompeia&curso=...&tipo=ppc
     const q = this.rota.snapshot.queryParamMap;
     const tipo = q.get('tipo') as TipoDocumento | null;
@@ -96,6 +110,7 @@ export class Enviar {
   }
 
   protected novoEnvio(): void {
+    this.voltarAoFormulario = true;
     this.enviado.set(null);
     this.arquivo.set(null);
     this.tentou.set(false);

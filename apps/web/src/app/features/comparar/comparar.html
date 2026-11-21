@@ -46,7 +46,7 @@
 } @else if (de() === para()) {
   <p class="discreto">Escolha duas versões diferentes.</p>
 } @else if (comparacao.isLoading()) {
-  <p aria-live="polite">Comparando…</p>
+  <p>Comparando…</p>
 } @else if (comparacao.value(); as c) {
   <section class="cartao resumo-diff" aria-label="Resumo da comparação">
     <p>
@@ -79,14 +79,21 @@
       } @else if (reescrito(b)) {
         <div class="reescrito">
           @for (t of b.trechos; track $index) {
+            <!-- role=group: o rótulo nomeia o bloco sem esconder o texto do leitor de tela.
+                 tabindex=0: o bloco rola e precisa ser alcançável pelo teclado -->
             <div
               class="lado"
+              role="group"
               [class.lado-del]="t.tipo === 'removido'"
               [class.lado-ins]="t.tipo === 'adicionado'"
               tabindex="0"
-              [attr.aria-label]="t.tipo === 'removido' ? 'Texto removido' : 'Texto adicionado'"
+              [attr.aria-label]="
+                t.tipo === 'removido' ? 'Antes: texto removido' : 'Depois: texto adicionado'
+              "
             >
-              <span class="rotulo">{{ t.tipo === 'removido' ? 'Antes' : 'Depois' }}</span>
+              <span class="rotulo" aria-hidden="true">{{
+                t.tipo === 'removido' ? 'Antes' : 'Depois'
+              }}</span>
               {{ t.texto }}
             </div>
           }
@@ -99,9 +106,16 @@
               &ngsp;
             }
             @if (t.tipo === 'adicionado') {
-              <ins>{{ t.texto }}</ins>
+              <!-- A maioria dos leitores de tela não anuncia <ins>/<del>: o texto oculto diz -->
+              <ins
+                ><span class="visualmente-oculto">[adicionado: </span>{{ t.texto
+                }}<span class="visualmente-oculto">]</span></ins
+              >
             } @else if (t.tipo === 'removido') {
-              <del>{{ t.texto }}</del>
+              <del
+                ><span class="visualmente-oculto">[removido: </span>{{ t.texto
+                }}<span class="visualmente-oculto">]</span></del
+              >
             } @else {
               <span>{{ t.texto }}</span>
             }

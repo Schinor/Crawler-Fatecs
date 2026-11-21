@@ -1,12 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { Api, mensagemDeErro } from '../../api/api';
 import { ResultadoBusca, TIPOS_DOCUMENTO, TipoDocumento, Unidade } from '../../api/tipos';
+import { Anuncio } from '../../core/anuncio';
 import { RotuloTipoPipe } from '../../shared/formatos';
 
 const MINIMO = 2; // a API exige ao menos 2 caracteres
@@ -59,7 +60,20 @@ export class Busca implements OnInit {
     return e ? mensagemDeErro(e) : null;
   });
 
+  /** O que o leitor de tela ouve quando a busca termina. */
+  private readonly situacao = computed(() => {
+    if (this.consulta().length < MINIMO || this.resultados.isLoading()) return null;
+    if (this.erro()) return null; // o erro já sai num role="alert"
+    const n = this.resultados.value().length;
+    return `${n} ${n === 1 ? 'documento encontrado' : 'documentos encontrados'}`;
+  });
+
   constructor() {
+    const anuncio = inject(Anuncio);
+    effect(() => {
+      const texto = this.situacao();
+      if (texto) anuncio.dizer(texto);
+    });
     toObservable(this.digitado)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
       .subscribe((texto) => {

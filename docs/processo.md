@@ -4,7 +4,7 @@ Catálogo do que foi feito na montagem do FatecOrg, por que foi feito e o que fi
 Complementa `decisoes.md` (decisões com a parceira) e `inventario-sites.md` (o que cada site
 publica).
 
-## Estado atual (08/11/2026)
+## Estado atual (21/11/2026)
 
 Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rodar localmente" no
 `README.md`.
@@ -15,9 +15,9 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | Fase 1 (crawler, saída em JSONL) | Pronta: C2 a C8 e C10 |
 | Agendamento semanal (C9) | Scripts prontos (`make agendar`); falta escolher a máquina e conferir duas rodadas automáticas |
 | Fase 2 (banco, storage, API) | Pronta: crawler no Postgres + Garage (`--sink banco`), consulta, download, busca, comparação, login, upload e e-mail de nova versão |
-| Fase 3 (telas) | Em andamento: unidades, histórico, documentos, busca, comparação, upload, login e Admin › Coletas prontos |
+| Fase 3 (telas) | Em andamento: unidades, histórico, documentos, busca, comparação, upload, login e Admin › Coletas prontos; auditoria de acessibilidade (W6) feita |
 | Segurança | Pentest da rodada 1 corrigido; rotas novas revisadas (`docs/seguranca.md`); pendências de deploy listadas lá |
-| Testes | 186 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora) e 51 no Angular |
+| Testes | 186 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora) e 57 no Angular |
 
 ### Backlog da API e do front-end
 
@@ -33,7 +33,7 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | W2 | Tipos gerados do OpenAPI, conferidos no CI | ✅ |
 | W5 | Admin › Coletas | ✅ |
 | W5 | Admin › Cadastro de unidades, cursos e usuários | ⏳ A fazer. Hoje contas só por `make usuario` |
-| W6 | Auditoria de acessibilidade (axe, teclado, leitor de tela) | ⏳ A fazer |
+| W6 | Auditoria de acessibilidade (axe, teclado, leitor de tela) | ✅ Falta conferir com um leitor de tela de verdade (NVDA ou VoiceOver) |
 | W7 | Testes de ponta a ponta com Playwright no CI | ⏳ A fazer |
 
 ### Branches
@@ -60,11 +60,11 @@ A última coleta real é de 07/11/2026, feita pelo `scripts/coleta-semanal.sh` e
 
 Próxima implementação, nesta ordem (nada disso depende da parceira):
 
-1. **W6:** axe nas telas, navegação por teclado e leitor de tela. Corrigir os erros críticos;
-2. **W7:** Playwright no CI, fluxo busca → histórico → comparar, e login → envio;
-3. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
-4. **Rodada 2 do pentest**, cobrindo login, `/busca`, `/comparar` e `/coletas`;
-5. Visualizador de PDF (W4) e anexos (A4).
+1. **W7:** Playwright no CI, fluxo busca → histórico → comparar, e login → envio. Incluir o axe
+   nos testes, para a auditoria do W6 rodar a cada PR;
+2. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
+3. **Rodada 2 do pentest**, cobrindo login, `/busca`, `/comparar` e `/coletas`;
+4. Visualizador de PDF (W4) e anexos (A4).
 
 Fora do código:
 
@@ -250,6 +250,33 @@ segurança em `seguranca.md`.
 
 Do W5, faltam os relatórios (dependem da parceira) e o cadastro de unidades, cursos e usuários.
 
+### Acessibilidade (W6, 21/11/2026)
+
+**Auditoria:** axe-core 4.10 (WCAG 2.0, 2.1 e 2.2 nível AA, mais boas práticas) no Chrome, com os
+dados reais num Postgres descartável. Foram 13 estados de tela (com e sem login, erros de
+formulário, busca vazia e sem resultado, banner de avisos), em 1280 e 375 px, nos temas claro e
+escuro. Também foram testados o reflow em 320 px, a ordem de foco e o indicador visível pelo
+teclado.
+
+**O axe não acusou nenhuma violação**, nem antes das correções. Os problemas vieram dos testes de
+teclado e da revisão dos templates, que o axe não cobre:
+
+| Problema | Correção |
+| --- | --- |
+| Ao trocar de página pelo menu, o foco ficava no link e a rolagem não voltava ao topo: o leitor de tela não percebia a página nova | O foco vai para o `h1` da página nova (`core/foco.ts`) e a rolagem volta ao topo. Mudar só filtros na URL não mexe no foco |
+| Contagem da busca e "comparação pronta" num elemento recriado a cada vez: região viva assim costuma não ser lida | Região viva única no `app.html`, alimentada pelo serviço `Anuncio` (busca, comparação, filtro de coletas) |
+| `<ins>` e `<del>` da comparação não são anunciados pela maioria dos leitores de tela | Texto oculto "[adicionado: …]" e "[removido: …]" |
+| Bloco reescrito com `aria-label` num `div` sem papel: o leitor de tela ouvia só "Texto removido", sem o texto | `role="group"`, que nomeia o bloco sem esconder o conteúdo |
+| Depois do envio, a confirmação aparecia longe do foco | O foco vai para "Documento recebido"; "Enviar outro" o devolve ao campo de arquivo |
+| Links repetidos ("enviar o arquivo", "Baixar documento") indistinguíveis na lista de links do leitor de tela | Texto oculto com o curso ou a versão; links que abrem nova aba avisam "(abre em nova aba)" |
+
+Depois das correções, o axe continua sem violações e o foco vai para o título ("Buscar nos
+documentos") ao trocar de página. A busca anuncia "5 documentos encontrados" sem tirar o foco do
+campo.
+
+**O que não foi feito:** teste com um leitor de tela de verdade (NVDA no Windows, VoiceOver no
+celular), que fica para a Amabili ou outro membro. A auditoria automática entra no CI com o W7.
+
 ### Decisões do banco (06/11/2026)
 
 - Enums guardados como **texto com CHECK**, não como tipo nativo do Postgres: incluir um valor
@@ -294,6 +321,7 @@ Do W5, faltam os relatórios (dependem da parceira) e o cadastro de unidades, cu
 | 14 | `feat/auth-login` | Login com perfis, refresh rotativo e upload autenticado com registro do autor (A1/W1, A-7) (08/11/2026) |
 | 15 | `feat/notificacao-email` | E-mail de nova versão com fila no banco, selo "mudou só o arquivo" e Mailpit no compose (A6) (08/11/2026) |
 | 16 | `feat/admin-coletas` | Painel de saúde do crawler para o admin do polo (W5, parte) (08/11/2026) |
+| 17 | `feat/acessibilidade` | Auditoria com axe e teclado; foco ao trocar de página, região viva e diff acessível (W6) (21/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.
@@ -437,6 +465,7 @@ no Agronegócio).
 | Pendência | Responsável |
 | --- | --- |
 | Revisar o código dos PRs #1 a #9, mesclados sem revisão em 08/11; decidir se entra o Angular Material | Grupo, Amabili |
+| Testar as telas com NVDA (Windows) e VoiceOver (celular) | Amabili |
 | Configurar o SMTP no `.env` para os e-mails chegarem de verdade (no desenvolvimento, Mailpit) | Marcio |
 | Definir com a parceira eixo, situação do curso e período: destrava os relatórios (A7/W5) | Grupo + parceira |
 | Definir os campos específicos do PPC (abrir issue) | Grupo + parceira |

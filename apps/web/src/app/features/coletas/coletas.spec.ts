@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Coleta } from '../../api/tipos';
 import { configurar, responder } from '../../testes/configurar';
 import { UNIDADES } from '../../testes/dados';
+import { Anuncio } from '../../core/anuncio';
 import { Coletas } from './coletas';
 
 function coleta(parcial: Partial<Coleta>): Coleta {
@@ -64,6 +65,8 @@ describe('Coletas', () => {
     await fixture.whenStable();
     expect(linhas().length).toBe(1);
     expect(linhas()[0].textContent).toContain('Sistemas Inteligentes');
+    await new Promise((r) => setTimeout(r, 150));
+    expect(TestBed.inject(Anuncio).mensagem()).toBe('1 curso exibido');
   });
 
   it('falha na página inicial aparece sem link de curso', async () => {

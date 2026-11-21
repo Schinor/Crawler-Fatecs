@@ -48,6 +48,10 @@ serve o build (`dist/web/browser`) e repassa `/api/` para o uvicorn.
   `innerHTML` nem `bypassSecurityTrust*`; há um teste que garante isso no banner.
 - **Acessibilidade:** link "pular para o conteúdo", foco visível, rótulos em todos os campos,
   `role="alert"` nos erros, alvos de toque de 44 px e contraste AA no tema claro e no escuro.
+  Ao trocar de página, o foco vai para o `h1` (`core/foco.ts`). Para avisar o leitor de tela de
+  algo que mudou sem trocar de página, use `inject(Anuncio).dizer('...')`: não crie outra região
+  `aria-live`. Texto só para leitor de tela: `class="visualmente-oculto"`. Auditoria de 21/11/2026
+  em `docs/processo.md`.
 - **Celular:** nenhuma tela passa de 375 px; no celular, a tabela de documentos vira lista.
 
 - **Busca:** a consulta fica na URL (dá para compartilhar o link). Aceita `"frase exata"`,

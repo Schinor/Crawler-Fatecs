@@ -17,6 +17,7 @@ describe('Enviar', () => {
       { provide: Auth, useValue: { usuario: computed(signal(usuario)) } },
     );
     const fixture = TestBed.createComponent(Enviar);
+    document.body.append(fixture.nativeElement); // foco só funciona em elemento na página
     fixture.detectChanges();
     responder(http, '/unidades', UNIDADES);
     await fixture.whenStable();
@@ -78,9 +79,14 @@ describe('Enviar', () => {
     );
     await fixture.whenStable();
     expect(el.querySelector('.sucesso')?.textContent).toContain('Documento recebido');
+    expect(document.activeElement?.textContent).toBe('Documento recebido');
+
     expect(el.querySelector('.sucesso a')?.getAttribute('href')).toBe(
       '/unidades/pompeia/cursos/big-data',
     );
+    el.querySelector<HTMLButtonElement>('.sucesso button')!.click();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(el.querySelector('input[type=file]'));
   });
 
   it('coordenador só vê a própria unidade, mesmo com outra no link', async () => {

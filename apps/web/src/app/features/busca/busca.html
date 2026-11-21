@@ -41,9 +41,9 @@
 } @else if (erro(); as mensagem) {
   <p class="erro" role="alert">{{ mensagem }}</p>
 } @else if (resultados.isLoading()) {
-  <p aria-live="polite">Buscando…</p>
+  <p>Buscando…</p>
 } @else {
-  <p class="discreto" aria-live="polite">
+  <p class="discreto">
     {{ resultados.value().length }}
     {{ resultados.value().length === 1 ? 'documento encontrado' : 'documentos encontrados' }}
   </p>
@@ -70,9 +70,17 @@
           }
         </p>
         <p class="acoes">
-          <a [href]="api.url(r.versao.links.arquivo)" download>Baixar documento</a>
+          <a [href]="api.url(r.versao.links.arquivo)" download
+            >Baixar documento<span class="visualmente-oculto"
+              >: {{ r.versao.curso_nome }}, {{ r.versao.titulo || 'sem título' }}</span
+            ></a
+          >
           @if (r.versao.links.texto; as texto) {
-            <a [href]="api.url(texto)" target="_blank" rel="noopener">Ver texto extraído</a>
+            <a [href]="api.url(texto)" target="_blank" rel="noopener"
+              >Ver texto extraído<span class="visualmente-oculto"
+                >: {{ r.versao.curso_nome }}, {{ r.versao.titulo || 'sem título' }}</span
+              ><span class="visualmente-oculto"> (abre em nova aba)</span></a
+            >
           }
         </p>
       </li>

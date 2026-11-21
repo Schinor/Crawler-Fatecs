@@ -146,6 +146,8 @@ main {
   padding-bottom: 2rem;
 }
 
+main h1:focus:not(:focus-visible),
+main h2:focus:not(:focus-visible),
 main:focus {
   outline: none;
 }

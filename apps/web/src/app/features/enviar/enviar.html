@@ -6,7 +6,7 @@
 
 @if (enviado(); as v) {
   <section class="cartao sucesso" role="status">
-    <h2>Documento recebido</h2>
+    <h2 #tituloSucesso tabindex="-1">Documento recebido</h2>
     <p>{{ v.curso_nome }}: {{ v.titulo || 'sem título' }}</p>
     <p class="acoes">
       <a [routerLink]="['/unidades', v.unidade, 'cursos', v.curso]">Ver o histórico do curso</a>
@@ -48,6 +48,7 @@
     <label>
       Arquivo <span class="discreto">(PDF, DOC, DOCX, ODT ou ZIP)</span>
       <input
+        #campoArquivo
         type="file"
         [accept]="aceitos"
         (change)="escolherArquivo($event)"

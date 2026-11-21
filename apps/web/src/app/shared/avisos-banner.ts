@@ -32,11 +32,13 @@ import { RotuloTipoPipe } from './formatos';
               <p class="discreto">
                 Desde {{ a.detectado_em | date: 'dd/MM/yyyy' }} ·
                 <a [href]="a.pagina_url" target="_blank" rel="noopener noreferrer"
-                  >página do curso</a
+                  >página do curso<span class="visualmente-oculto"> de {{ a.curso_nome }}</span
+                  ><span class="visualmente-oculto"> (abre em nova aba)</span></a
                 >
                 ·
                 <a [href]="a.arquivo_url" target="_blank" rel="noopener noreferrer"
-                  >documento no Drive</a
+                  >documento no Drive<span class="visualmente-oculto"> de {{ a.curso_nome }}</span
+                  ><span class="visualmente-oculto"> (abre em nova aba)</span></a
                 >
                 ·
                 <a
@@ -46,7 +48,7 @@ import { RotuloTipoPipe } from './formatos';
                     curso: a.curso_slug,
                     tipo: a.tipo_documento,
                   }"
-                  >enviar o arquivo</a
+                  >enviar o arquivo<span class="visualmente-oculto"> de {{ a.curso_nome }}</span></a
                 >
               </p>
             </li>

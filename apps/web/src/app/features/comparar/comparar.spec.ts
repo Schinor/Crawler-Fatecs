@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Comparacao } from '../../api/tipos';
 import { configurar, responder } from '../../testes/configurar';
 import { versao } from '../../testes/dados';
+import { Anuncio } from '../../core/anuncio';
 import { Comparar, previa } from './comparar';
 
 const ANTIGA = versao({ sha256: '1'.repeat(64), coletado_em: '2026-01-10T03:00:00Z' });
@@ -63,12 +64,25 @@ describe('Comparar', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('.resumo-diff')?.textContent).toContain('95% igual');
-    expect(el.querySelector('del')?.textContent).toBe('2400');
-    expect(el.querySelector('ins')?.textContent).toBe('2800');
-    expect(el.querySelector('.alterado')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+    // Na tela, só as palavras; para o leitor de tela, também o que mudou
+    expect(visivel(el.querySelector('del')!)).toBe('2400');
+    expect(visivel(el.querySelector('ins')!)).toBe('2800');
+    expect(el.querySelector('del')?.textContent).toBe('[removido: 2400]');
+    expect(el.querySelector('ins')?.textContent).toBe('[adicionado: 2800]');
+    expect(visivel(el.querySelector('.alterado')!).replace(/\s+/g, ' ').trim()).toBe(
       'Carga horária total: 2400 2800 horas.',
     );
     expect(el.querySelector('details summary')?.textContent).toBe('80 palavras sem mudança');
+  });
+
+  it('avisa o leitor de tela quando a comparação fica pronta', async () => {
+    const { http, fixture } = montar(ANTIGA.sha256, NOVA.sha256);
+    responder(http, '/ppcs/marilia/alimentos/comparar', RESPOSTA);
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 150));
+    expect(TestBed.inject(Anuncio).mensagem()).toBe(
+      'Comparação pronta: 95% igual, 1 trecho alterado',
+    );
   });
 
   it('não chama a API com a mesma versão dos dois lados', async () => {
@@ -93,8 +107,16 @@ describe('Comparar', () => {
       ],
     });
     await fixture.whenStable();
-    const lados = [...el.querySelectorAll('.lado')].map((l) => l.textContent?.trim());
-    expect(lados).toEqual(['Antes Ementa antiga\nlinha 2', 'Depois Ementa nova']);
+    const lados = [...el.querySelectorAll('.lado')];
+    expect(lados.map((l) => l.textContent?.trim())).toEqual([
+      'Antes Ementa antiga\nlinha 2',
+      'Depois Ementa nova',
+    ]);
+    // O nome do grupo não pode esconder o texto (aria-label num div sem papel o substituiria)
+    expect(lados.map((l) => [l.getAttribute('role'), l.getAttribute('aria-label')])).toEqual([
+      ['group', 'Antes: texto removido'],
+      ['group', 'Depois: texto adicionado'],
+    ]);
     const [de, para] = [...el.querySelectorAll('select')].map((s) => s.value);
     expect([de, para]).toEqual([ANTIGA.sha256, NOVA.sha256]); // as versões da URL ficam escolhidas
   });
@@ -104,3 +126,10 @@ describe('Comparar', () => {
     expect(previa(LONGO).recolhido).toBe(true);
   });
 });
+
+/** Texto que aparece na tela (sem o que é só para o leitor de tela). */
+function visivel(el: Element): string {
+  const copia = el.cloneNode(true) as Element;
+  copia.querySelectorAll('.visualmente-oculto').forEach((o) => o.remove());
+  return copia.textContent ?? '';
+}

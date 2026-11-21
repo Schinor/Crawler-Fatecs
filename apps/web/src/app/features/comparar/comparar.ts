@@ -1,10 +1,11 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { Api, mensagemDeErro } from '../../api/api';
 import { BlocoDiff, Comparacao, Versao } from '../../api/tipos';
+import { Anuncio } from '../../core/anuncio';
 import { RotuloTipoPipe } from '../../shared/formatos';
 
 const PREVIA = 160; // caracteres mostrados de cada lado de um trecho sem mudança
@@ -66,6 +67,19 @@ export class Comparar {
   );
 
   protected readonly previa = previa;
+
+  constructor() {
+    const anuncio = inject(Anuncio);
+    effect(() => {
+      const c = this.comparacao.value();
+      if (!c || this.comparacao.isLoading()) return;
+      const n = this.mudancas();
+      anuncio.dizer(
+        `Comparação pronta: ${Math.round(c.semelhanca * 100)}% igual, ` +
+          `${n} ${n === 1 ? 'trecho alterado' : 'trechos alterados'}`,
+      );
+    });
+  }
 
   protected escolher(lado: 'de' | 'para', evento: Event): void {
     const sha = (evento.target as HTMLSelectElement).value || null;

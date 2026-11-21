@@ -4,6 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Api, mensagemDeErro } from '../../api/api';
+import { Anuncio } from '../../core/anuncio';
 import { Coleta, StatusColeta, Unidade } from '../../api/tipos';
 
 const ROTULOS: Record<StatusColeta, string> = {
@@ -72,6 +73,7 @@ function porCurso(coletas: readonly Coleta[]): CursoColetado[] {
 })
 export class Coletas {
   private readonly api = inject(Api);
+  private readonly anuncio = inject(Anuncio);
 
   private readonly coletas = httpResource<Coleta[]>(() => this.api.url('/coletas'), {
     defaultValue: [],
@@ -97,5 +99,7 @@ export class Coletas {
 
   protected alternar(evento: Event): void {
     this.soProblemas.set((evento.target as HTMLInputElement).checked);
+    const n = this.visiveis().length;
+    this.anuncio.dizer(`${n} ${n === 1 ? 'curso exibido' : 'cursos exibidos'}`);
   }
 }
