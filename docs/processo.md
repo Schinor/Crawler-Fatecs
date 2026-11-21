@@ -17,7 +17,7 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | Fase 2 (banco, storage, API) | Pronta: crawler no Postgres + Garage (`--sink banco`), consulta, download, busca, comparação, login, upload e e-mail de nova versão |
 | Fase 3 (telas) | Em andamento: telas do mockup (Painel, Buscar PPCs, Detalhe do documento, Unidades e coletas), comparação, upload e login; acessibilidade (W6) e testes de ponta a ponta (W7) no CI |
 | Segurança | Pentest da rodada 1 corrigido; rotas novas revisadas (`docs/seguranca.md`); pendências de deploy listadas lá |
-| Testes | 190 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 62 no Angular e 11 de ponta a ponta |
+| Testes | 203 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 66 no Angular e 12 de ponta a ponta |
 
 ### Backlog da API e do front-end
 
@@ -60,9 +60,7 @@ A última coleta real é de 07/11/2026, feita pelo `scripts/coleta-semanal.sh` e
 
 Próxima implementação, nesta ordem (nada disso depende da parceira):
 
-1. **"Coletar agora"** (decisão de 21/11): disparar a coleta pela API, só para o admin do polo,
-   com registro por execução (para mostrar "em andamento", páginas visitadas e duração);
-2. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
+1. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
 3. **Rodada 2 do pentest**, cobrindo login, `/busca`, `/comparar` e `/coletas`;
 4. Visualizador de PDF (W4) e anexos (A4).
 
@@ -291,8 +289,8 @@ O que o mockup pede e a API ainda não tem:
 | Status das coletas na página pública | Hoje `/coletas` é só do admin do polo |
 | Busca com filtro de curso, "só a versão vigente", "coletado desde", ordenação e paginação | A API filtra só por unidade e tipo |
 | Versões numeradas (versão 1, 2, 3) e "vigente/substituída" | Calculável no front a partir do histórico |
-| "Coletar agora" e "Coletar todas agora" | A API não dispara coletas; precisa de execução em segundo plano e controle de quem pode |
-| Coleta "em andamento" e registro por execução (páginas visitadas, duração) | O banco guarda o resultado por curso, não a execução como um todo |
+| "Coletar agora" e "Coletar todas agora" | Feito em 21/11 (seção "Coletar agora e registro de execuções") |
+| Coleta "em andamento" e registro por execução (páginas visitadas, duração) | Feito em 21/11 (tabela `execucao`) |
 | Nome "BD PPCs" no cabeçalho | O nome decidido em 12/10/2026 é **FatecOrg** (`decisoes.md`) |
 | Login, envio e lista de documentos | Não aparecem no mockup; as telas atuais continuam |
 
@@ -314,6 +312,22 @@ O que o mockup pede e a API ainda não tem:
   não conhece o agendamento) e "Coletar agora" (próxima etapa);
 - Validado num Postgres com os dados reais (busca, filtros, numeração e situação) e no Chrome a
   1280 e 375 px, no tema claro e no alto contraste.
+
+### Coletar agora e registro de execuções (21/11/2026)
+
+- **Fila no banco:** o botão "Coletar agora" (uma unidade) ou "Coletar todas agora" grava um pedido
+  em `execucao` (migration 0005); a API não acessa os sites. O worker
+  `fatecorg-crawler atender` (`make atender`) atende a fila, uma rodada de cada vez;
+- **Registro:** toda rodada com o banco entra no registro (agendada, terminal ou site), com início,
+  fim, cursos lidos, versões novas e páginas sem resposta. Em Unidades e coletas, o admin vê o
+  "Registro de execuções" com filtro (todas, só falhas, com versões novas);
+- **Na tela:** enquanto há coleta pedida ou rodando, a unidade mostra "Aguardando" ou "Em
+  andamento" (também para visitantes, sem dizer quem pediu) e a página se atualiza a cada 5 s;
+- **Proteções:** só o admin do polo; um pedido ativo por escopo (409 para o repetido); rodada presa
+  há mais de duas horas é liberada; um pedido que falha não derruba o worker;
+- **Validação:** Postgres descartável (índice parcial, dois workers juntos pegando um pedido só,
+  migration sobe, desce e não diverge) e o worker de ponta a ponta com o site simulado;
+- **Falta:** rodar o worker como serviço na máquina da coleta, junto do agendamento (C9).
 
 ### Testes de ponta a ponta (W7, 21/11/2026)
 
@@ -376,6 +390,7 @@ O que o mockup pede e a API ainda não tem:
 | 17 | `feat/acessibilidade` | Auditoria com axe e teclado; foco ao trocar de página, região viva e diff acessível (W6) (21/11/2026) |
 | 18 | `feat/e2e-playwright` | Testes de ponta a ponta com Playwright e axe no CI (W7) (21/11/2026) |
 | 19 | `feat/telas-mockup` | Telas do mockup: Painel, Buscar PPCs, Detalhe do documento e Unidades e coletas; barra de acessibilidade (21/11/2026) |
+| 20 | `feat/coletar-agora` | "Coletar agora" pelo site, worker do crawler e registro de execuções (21/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.
@@ -527,6 +542,7 @@ no Agronegócio).
 | Lista oficial das demais Fatecs do Polo 08 | Parceira |
 | Solução definitiva para o Drive, se outra Fatec tiver o mesmo bloqueio | Grupo + orientação |
 | Agendamento semanal (C9): escolher a máquina, rodar `make agendar` e conferir 2 rodadas automáticas | Marcio + Ígor |
+| Rodar o worker (`fatecorg-crawler atender`) como serviço na máquina da coleta, para o "Coletar agora" funcionar | Marcio + Ígor |
 | OCR das matrizes em imagem (C11, opcional) | Marcio |
 | Pendências de deploy do pentest (limite de taxa, HTTPS, `/docs`) | Ígor + Marcio (ver `docs/seguranca.md`) |
 | Proteção da `main`/`develop`, labels e milestones (M3). Secret scanning e Push protection já estão ligados | Ígor / Marcio (com o `gh`) |

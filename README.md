@@ -82,6 +82,7 @@ Comandos do `Makefile`:
 | `make migrate` | Aplica as migrations no banco do `.env` (depois do `make infra-up`) |
 | `make migration M="..."` | Gera uma migration a partir das tabelas de `packages/core/db` |
 | `make usuario E=... N="..." P=admin_polo` | Cria uma conta de acesso (`U=pompeia` para coordenador). A senha é pedida no terminal |
+| `make atender` | Worker dos pedidos de "Coletar agora" feitos pelo site (uma rodada de cada vez) |
 | `make crawl U=pompeia` | Coleta uma unidade |
 | `make agendar` / `make desagendar` | Agenda (ou remove) a coleta semanal nesta máquina: domingo às 03h |
 | `make agendamento` | Próxima execução agendada e último log (`data/logs/`) |
@@ -117,7 +118,12 @@ Subir o sistema, cada comando em um terminal:
 ```bash
 uv run uvicorn fatecorg_api.main:app --reload      # API
 cd apps/web && npx ng serve                        # site
+make atender                                       # opcional: atende o "Coletar agora" do site
 ```
+
+O `make atender` é o worker do crawler: sem ele, um pedido de "Coletar agora" fica como
+"Aguardando". Ele acessa os sites das Fatecs de verdade (com `robots.txt` e intervalo entre
+requisições) e grava no Postgres e no Garage do `.env`.
 
 | Endereço | O que é |
 | --- | --- |

@@ -53,6 +53,7 @@ Fonte da verdade: `packages/core/src/fatecorg_core/db/tabelas.py`. Toda mudança
 | `ppc_versao` | Uma versão de documento (PPC, matriz ou ementário), vinda do crawler ou de upload. `chave_arquivo` é a chave no Garage; `texto` guarda o texto extraído (índice full-text `ix_ppc_versao_busca`, configuração `fatecorg_pt`: português sem acento); `campos` (JSONB) fica vazio por enquanto | `(curso_id, sha256)` |
 | `coleta` | Log de cada resultado de cada rodada (`curso_id` nulo = falha na home) | `id` |
 | `aviso` | Avisos para o front-end; os resolvidos ficam com `resolvido_em` | um aberto por `(curso_id, arquivo_url)` |
+| `execucao` | Cada rodada do crawler: origem (`agendada`, `terminal`, `site`), unidade (nula = todas), quem pediu, início, fim, situação, cursos lidos, versões novas, falhas | um `pendente` por escopo |
 | `notificacao` | Versões a avisar por e-mail; `enviada_em` nula = pendente | uma por `ppc_versao_id` |
 
 ## API (Fase 2)
@@ -75,6 +76,11 @@ Documentação interativa em `http://localhost:8000/docs` (OpenAPI). Resumo:
   `situacao`: `ok`, `atencao` (documento não encontrado, bloqueado ou formato não aceito), `falha`
   (o site não respondeu) ou `sem_coleta`. Não inclui mensagens de erro nem URLs.
 - `GET /avisos` devolve a lista de `Aviso`, no mesmo formato de `data/avisos.json`.
+- `POST /coletas/execucoes` (só `admin_polo`) com `{"unidade": "<slug>"}` ou `{}` (todas)
+  responde 202 com a `Execucao` pendente; 409 se já houver coleta ativa que cubra o pedido, 404 se
+  a unidade não existe. `GET /coletas/execucoes?limite=` lista as rodadas, da mais recente.
+- `GET /unidades/situacao` traz `coleta_atual` (`pendente`, `em_andamento` ou nulo) por unidade,
+  sem dizer quem pediu.
 - `GET /coletas` (só `admin_polo`) devolve a lista de `Coleta` da rodada mais recente de cada
   curso; `curso_slug` é `-` quando a falha foi na página inicial da unidade.
 - `POST /auth/login` recebe `email` e `senha` e devolve `access_token` (JWT de 15 min),

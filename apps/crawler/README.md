@@ -15,6 +15,8 @@ uv run fatecorg-crawler run --todas --sink banco  # grava no Postgres + Garage (
 uv run fatecorg-crawler importar                  # copia data/ para o banco e o Garage
 uv run fatecorg-crawler indexar                   # texto das versões antigas para a busca (migration 0002)
 uv run fatecorg-crawler reprocessar --data 2026-10-12   # parser sobre o HTML salvo, sem rede
+uv run fatecorg-crawler atender                  # worker do "Coletar agora" do site (fica rodando)
+uv run fatecorg-crawler atender --uma-vez        # atende o que houver na fila e sai
 uv run fatecorg-crawler relatorio                 # cobertura por curso, a partir de coletas.jsonl
 uv run fatecorg-crawler avisos                    # documentos que precisam de ação humana
 uv run fatecorg-crawler notificar-falha --log X --codigo N   # usado pela coleta agendada
@@ -73,6 +75,21 @@ bash scripts/agendar.sh mostrar   # mostra o que seria instalado, sem mudar nada
 
 O GitHub Actions não serve para isso: ele não guarda `data/` entre as execuções e não alcança o
 banco local.
+
+## Pedidos do site ("Coletar agora")
+
+O admin do polo pede uma coleta em Unidades e coletas. A API só grava o pedido na tabela
+`execucao` (situação `pendente`) e nunca acessa os sites; quem coleta é este worker:
+
+- `fatecorg-crawler atender` consulta a fila a cada 10 s (`--intervalo`) e roda **uma rodada de
+  cada vez**: se houver outra em andamento (inclusive a agendada), o pedido espera;
+- dois workers juntos não pegam o mesmo pedido (`FOR UPDATE SKIP LOCKED`);
+- uma rodada em andamento há mais de duas horas é dada como interrompida e libera a fila;
+- um pedido que falha fica registrado como `falha` e o worker segue;
+- toda rodada com `--sink banco` entra no mesmo registro: `run` grava a origem `terminal` (ou
+  `agendada`, quando vem do `scripts/coleta-semanal.sh`), e o worker grava `site`.
+
+No deploy, rode o worker como serviço na mesma máquina do agendamento semanal.
 
 ## Como adicionar uma unidade
 

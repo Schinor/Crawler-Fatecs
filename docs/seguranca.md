@@ -101,6 +101,7 @@ Revisadas ao serem criadas; entram no escopo da próxima rodada do pentest.
 | `GET /ppcs/{u}/{c}/comparar` | Comparar custa CPU: textos acima de 60 mil palavras são recusados (o maior real tem 20 mil) e o resultado fica em cache (o texto de uma versão nunca muda). Só compara versões do mesmo curso |
 | `GET /unidades/situacao` | Público por decisão de 21/11/2026: só situação e data, sem mensagem de erro, URL ou registro de execução. Montado a partir das coletas, sem consulta montada à mão |
 | `GET /busca` (filtros de 21/11) | `curso` validado por regex, `desde` como data, `ordem` por lista fechada, `deslocamento` até 1000 |
+| `POST /coletas/execucoes` | Só `admin_polo`, conferido no banco. Aceita só o slug de uma unidade cadastrada (nunca uma URL): a API apenas grava o pedido e não acessa site nenhum. Um pedido ativo por escopo (checagem + índice único parcial) evita enfileirar rodadas em série. Quem pediu fica registrado e não aparece na rota pública |
 | `GET /coletas` | Só `admin_polo`, conferido no banco a cada requisição. O erro gravado pelo crawler é exibido por interpolação (A-8) |
 
 O limite de requisições do proxy (A-4) vale também para elas e é o que impede abuso em volume.

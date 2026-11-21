@@ -35,6 +35,9 @@ migration:  ## gera migration a partir das tabelas: make migration M="descriçã
 usuario:    ## cria uma conta: make usuario E=email N="Nome" P=admin_polo [U=pompeia]
 	uv run fatecorg-api criar-usuario --email "$(E)" --nome "$(N)" --perfil "$(P)" $(if $(U),--unidade "$(U)")
 
+atender:    ## worker dos pedidos de "Coletar agora" do site (deixe rodando; usa o banco do .env)
+	uv run fatecorg-crawler atender
+
 crawl:      ## coleta uma unidade: make crawl U=pompeia
 	uv run fatecorg-crawler run --unidade $(U)
 
