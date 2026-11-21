@@ -1,6 +1,6 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-import { OrigemVersao, TipoDocumento, Versao } from '../api/tipos';
+import { OrigemVersao, Plataforma, Situacao, TipoDocumento, Versao } from '../api/tipos';
 
 const ROTULOS_TIPO: Record<TipoDocumento, string> = {
   ppc: 'PPC',
@@ -19,6 +19,36 @@ export function rotuloTipo(tipo: TipoDocumento): string {
 
 export function rotuloOrigem(origem: OrigemVersao): string {
   return ROTULOS_ORIGEM[origem] ?? origem;
+}
+
+const PLATAFORMAS: Record<Plataforma, string> = {
+  google_sites: 'Google Sites',
+  wordpress: 'WordPress',
+  generico: 'Site próprio',
+};
+
+export function rotuloPlataforma(p: Plataforma): string {
+  return PLATAFORMAS[p] ?? p;
+}
+
+/** Situação da última coleta, como no painel público: rótulo e classe do selo. */
+export const SITUACOES: Record<Situacao, { rotulo: string; classe: string }> = {
+  ok: { rotulo: 'Concluída', classe: 'selo-ok' },
+  atencao: { rotulo: 'Requer atenção', classe: 'selo-atencao' },
+  falha: { rotulo: 'Falha', classe: 'selo-falha' },
+  sem_coleta: { rotulo: 'Sem coleta', classe: '' },
+};
+
+/** O que uma versão representa no histórico do seu documento. */
+export function mudanca(v: Versao): { rotulo: string; classe: string } {
+  if (v.numero_versao === 1) {
+    return {
+      rotulo: v.origem === 'upload' ? 'Enviado manualmente' : 'Primeira coleta',
+      classe: 'selo-ok',
+    };
+  }
+  if (v.so_arquivo_mudou) return { rotulo: 'Só o arquivo mudou', classe: '' };
+  return { rotulo: 'Nova versão', classe: 'selo-novo' };
 }
 
 export function tamanho(bytes: number): string {

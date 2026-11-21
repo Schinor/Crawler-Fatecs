@@ -1,17 +1,22 @@
 import { Routes } from '@angular/router';
 
-import { exigirAdmin, exigirEnvio } from './core/auth.guard';
+import { exigirEnvio } from './core/auth.guard';
 
 export const routes: Routes = [
   {
     path: '',
-    title: 'Unidades · FatecOrg',
-    loadComponent: () => import('./features/unidades/unidades').then((m) => m.Unidades),
+    title: 'Painel · FatecOrg',
+    loadComponent: () => import('./features/painel/painel').then((m) => m.Painel),
   },
   {
     path: 'busca',
-    title: 'Buscar · FatecOrg',
+    title: 'Buscar PPCs · FatecOrg',
     loadComponent: () => import('./features/busca/busca').then((m) => m.Busca),
+  },
+  {
+    path: 'unidades',
+    title: 'Unidades e coletas · FatecOrg',
+    loadComponent: () => import('./features/unidades/unidades').then((m) => m.Unidades),
   },
   {
     path: 'unidades/:unidade/cursos/:curso/comparar',
@@ -20,13 +25,8 @@ export const routes: Routes = [
   },
   {
     path: 'unidades/:unidade/cursos/:curso',
-    title: 'Histórico do curso · FatecOrg',
+    title: 'Documento do curso · FatecOrg',
     loadComponent: () => import('./features/curso/curso').then((m) => m.Curso),
-  },
-  {
-    path: 'documentos',
-    title: 'Documentos · FatecOrg',
-    loadComponent: () => import('./features/documentos/documentos').then((m) => m.Documentos),
   },
   {
     path: 'entrar',
@@ -39,11 +39,9 @@ export const routes: Routes = [
     canActivate: [exigirEnvio],
     loadComponent: () => import('./features/enviar/enviar').then((m) => m.Enviar),
   },
-  {
-    path: 'admin/coletas',
-    title: 'Coletas · FatecOrg',
-    canActivate: [exigirAdmin],
-    loadComponent: () => import('./features/coletas/coletas').then((m) => m.Coletas),
-  },
+  // Endereços antigos: a lista de documentos virou a busca sem termo, e o painel de coletas foi
+  // para Unidades e coletas
+  { path: 'documentos', redirectTo: 'busca' },
+  { path: 'admin/coletas', redirectTo: 'unidades' },
   { path: '**', redirectTo: '' },
 ];

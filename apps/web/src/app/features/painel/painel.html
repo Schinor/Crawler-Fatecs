@@ -1,0 +1,121 @@
+<div class="cabeca-pagina">
+  <div class="titulo-pagina">
+    <p class="sobretitulo">Painel de acompanhamento</p>
+    <h1>PPCs das Fatecs, sempre na versão mais recente</h1>
+    <p class="introducao">
+      O crawler visita os sites das unidades, detecta documentos novos ou alterados e guarda cada
+      versão com hash, data e fonte.
+    </p>
+  </div>
+  <div class="botoes">
+    <a routerLink="/unidades" class="botao-secundario">Ver coletas</a>
+    <a routerLink="/busca" class="botao">Buscar PPCs</a>
+  </div>
+</div>
+
+<app-avisos-banner [avisos]="avisos.value()" />
+
+@if (erro(); as mensagem) {
+  <p class="erro" role="alert">{{ mensagem }}</p>
+} @else if (carregando()) {
+  <p>Carregando…</p>
+} @else {
+  <section aria-labelledby="indicadores-titulo">
+    <h2 id="indicadores-titulo" class="visualmente-oculto">Indicadores</h2>
+    <dl class="indicadores">
+      <div class="cartao indicador">
+        <dt>Unidades monitoradas</dt>
+        <dd>{{ unidades.value().length }}</dd>
+        <dd class="pequeno">Polo Regional 08</dd>
+      </div>
+      <div class="cartao indicador">
+        <dt>Cursos com documentos</dt>
+        <dd>{{ cursosComDocumento() }}</dd>
+        <dd class="pequeno">de {{ totalCursos() }} cursos cadastrados</dd>
+      </div>
+      <div class="cartao indicador">
+        <dt>Versões novas</dt>
+        <dd>{{ versoesNovas() }}</dd>
+        <dd class="pequeno">Nos últimos 30 dias</dd>
+      </div>
+      <div class="cartao indicador">
+        <dt>Última coleta</dt>
+        <dd class="indicador-data">
+          {{ ultimaColeta() ? (ultimaColeta() | date: 'dd/MM/yyyy HH:mm') : 'Nenhuma ainda' }}
+        </dd>
+        <dd class="pequeno">Detalhes em <a routerLink="/unidades">Unidades e coletas</a></dd>
+      </div>
+    </dl>
+  </section>
+
+  <div class="colunas">
+    <section class="cartao coluna-larga" aria-labelledby="mudancas">
+      <div class="cartao-cabeca">
+        <h2 id="mudancas">Mudanças recentes</h2>
+        <a routerLink="/busca">Ver todos os documentos</a>
+      </div>
+      @if (recentes().length) {
+        <div class="tabela-rolavel">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Curso</th>
+                <th scope="col">Unidade</th>
+                <th scope="col">Mudança</th>
+                <th scope="col">Detectada em</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of recentes(); track v.unidade + v.curso + v.sha256) {
+                @let m = mudanca(v);
+                <tr>
+                  <td>
+                    <a [routerLink]="['/unidades', v.unidade, 'cursos', v.curso]"
+                      ><strong>{{ v.curso_nome }}</strong></a
+                    >
+                    <span class="bloco discreto">{{ v.titulo || 'Sem título' }}</span>
+                  </td>
+                  <td>{{ nomes().get(v.unidade)?.nome ?? v.unidade }}</td>
+                  <td>
+                    <span [class]="'selo ' + m.classe">{{ m.rotulo }}</span>
+                  </td>
+                  <td class="discreto">{{ v.coletado_em | date: 'dd/MM/yyyy' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>Nenhum documento coletado ainda.</p>
+      }
+    </section>
+
+    <section class="cartao coluna-estreita" aria-labelledby="situacao-titulo">
+      <div class="cartao-cabeca">
+        <h2 id="situacao-titulo">Situação por unidade</h2>
+        <a routerLink="/unidades">Detalhes</a>
+      </div>
+      <ul class="lista-situacao">
+        @for (s of situacao.value(); track s.unidade) {
+          @let u = nomes().get(s.unidade);
+          <li>
+            <div>
+              <strong>{{ u?.nome ?? s.unidade }}</strong>
+              <span class="bloco discreto">
+                {{ u ? plataforma(u.plataforma) : '' }}
+                @if (s.ultima_coleta) {
+                  · {{ s.ultima_coleta | date: 'dd/MM/yyyy HH:mm' }}
+                }
+              </span>
+            </div>
+            <span [class]="'selo ' + situacoes[s.situacao].classe">{{
+              situacoes[s.situacao].rotulo
+            }}</span>
+          </li>
+        } @empty {
+          <li>Nenhuma unidade cadastrada.</li>
+        }
+      </ul>
+    </section>
+  </div>
+}

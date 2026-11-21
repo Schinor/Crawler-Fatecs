@@ -16,7 +16,7 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       // Página nova começa no topo; voltar no navegador devolve a posição anterior
-      withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),
     ),
     provideHttpClient(withFetch(), withInterceptors([autenticar])),
     { provide: LOCALE_ID, useValue: 'pt-BR' },

@@ -36,27 +36,29 @@ test('aviso do Drive → login → envio → aviso fechado no histórico', async
   await semViolacoesDeAcessibilidade(page);
 
   await page.getByRole('link', { name: 'Ver o histórico do curso' }).click();
-  await expect(page.getByText('Enviado manualmente')).toBeVisible();
+  await expect(page.locator('.selo', { hasText: 'Enviado manualmente' }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: /precisa de ação/ })).toHaveCount(0);
 
+  // O admin vê, em Unidades e coletas, o registro com os erros
   const menu = page.getByRole('navigation', { name: 'Principal' });
-  await menu.getByRole('link', { name: 'Coletas' }).click();
-  await expect(page.getByText(/de \d+ cursos? com problema/)).toBeVisible();
+  await menu.getByRole('link', { name: 'Unidades e coletas' }).click();
+  await expect(page.getByRole('heading', { name: 'Registro da última coleta' })).toBeVisible();
+  await expect(page.getByText('bloqueado pelo robots.txt')).toBeVisible();
   await semViolacoesDeAcessibilidade(page);
 
-  await menu.getByRole('button', { name: /^Sair/ }).click();
-  await expect(menu.getByRole('link', { name: 'Entrar' })).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'Coletas' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Sair da conta/ }).click();
+  await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Enviar documento' })).toHaveCount(0);
 });
 
-test('coordenador envia, mas não abre o painel de coletas', async ({ page }) => {
+test('coordenador envia, mas não vê o registro detalhado das coletas', async ({ page }) => {
   await page.goto('/entrar');
   await entrar(page, 'coord@e2e.invalid');
   const menu = page.getByRole('navigation', { name: 'Principal' });
-  await expect(menu.getByRole('link', { name: 'Enviar' })).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'Coletas' })).toHaveCount(0);
-  await page.goto('/admin/coletas');
-  await expect(page.getByText('Esta conta não tem acesso à página que você pediu.')).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Enviar documento' })).toBeVisible();
+  await page.goto('/unidades');
+  await expect(page.getByRole('heading', { name: 'Unidades do Polo Regional 08' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Registro da última coleta' })).toHaveCount(0);
 });
 
 test('senha errada mostra o erro e não entra', async ({ page }) => {

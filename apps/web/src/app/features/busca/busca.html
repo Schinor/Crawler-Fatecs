@@ -1,91 +1,203 @@
-<h1>Buscar nos documentos</h1>
-<p class="discreto">
-  Procura no texto dos PPCs, matrizes e ementários, sem diferenciar acentos. Use
-  <code>"frase exata"</code>, <code>-palavra</code> para excluir e <code>or</code> para
-  alternativas.
-</p>
+<div class="titulo-pagina">
+  <h1>Buscar PPCs</h1>
+  <p class="introducao">
+    Pesquise no texto completo dos PPCs, matrizes e ementários coletados, em qualquer versão. Sem
+    termo, a lista mostra todos os documentos.
+  </p>
+</div>
 
-<form class="filtros" role="search" (submit)="$event.preventDefault(); buscarAgora()">
-  <label class="campo-busca">
-    Buscar
+<form class="cartao form-busca" role="search" (submit)="$event.preventDefault(); buscarAgora()">
+  <div class="campo-busca">
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.5" />
+      <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+    </svg>
+    <label for="termo" class="visualmente-oculto">Termo de busca</label>
     <input
+      id="termo"
       type="search"
-      placeholder="Ex.: estágio supervisionado"
+      placeholder="Ex.: carga horária, estágio supervisionado"
       autocomplete="off"
+      aria-describedby="dica-busca"
       [value]="digitado()"
       (input)="digitado.set(valor($event))"
     />
-  </label>
-  <label>
-    Unidade
-    <select (change)="filtroUnidade($event)">
-      <option value="" [selected]="!unidade()">Todas</option>
-      @for (u of unidades.value(); track u.slug) {
-        <option [value]="u.slug" [selected]="u.slug === unidade()">{{ u.nome }}</option>
-      }
-    </select>
-  </label>
-  <label>
-    Tipo
-    <select (change)="filtroTipo($event)">
-      <option value="" [selected]="!tipo()">Todos</option>
-      @for (t of tipos; track t) {
-        <option [value]="t" [selected]="t === tipo()">{{ t | rotuloTipo }}</option>
-      }
-    </select>
-  </label>
+  </div>
+  <button type="submit">Buscar</button>
+  <p id="dica-busca" class="dica-busca">
+    Não diferencia acentos. Use <code>"frase exata"</code>, <code>-palavra</code> para excluir e
+    <code>or</code> para alternativas.
+  </p>
 </form>
 
-@if (consulta().length < 2) {
-  <p class="discreto">Digite ao menos 2 letras.</p>
-} @else if (erro(); as mensagem) {
-  <p class="erro" role="alert">{{ mensagem }}</p>
-} @else if (resultados.isLoading()) {
-  <p>Buscando…</p>
-} @else {
-  <p class="discreto">
-    {{ resultados.value().length }}
-    {{ resultados.value().length === 1 ? 'documento encontrado' : 'documentos encontrados' }}
-  </p>
-  <ol class="resultados">
-    @for (r of resultados.value(); track r.versao.unidade + r.versao.curso + r.versao.sha256) {
-      <li class="cartao">
-        <h2>
-          <a [routerLink]="['/unidades', r.versao.unidade, 'cursos', r.versao.curso]">{{
-            r.versao.curso_nome
-          }}</a>
-        </h2>
-        <p class="discreto">
-          {{ nomesUnidades().get(r.versao.unidade) ?? r.versao.unidade }} ·
-          {{ r.versao.tipo_documento | rotuloTipo }} · {{ r.versao.titulo || 'Sem título' }} ·
-          {{ r.versao.coletado_em | date: 'dd/MM/yyyy' }}
-        </p>
-        <p class="trecho">
-          @for (t of r.trechos; track $index) {
-            @if (t.destaque) {
-              <mark>{{ t.texto }}</mark>
-            } @else {
-              <span>{{ t.texto }}</span>
+<div class="colunas">
+  <aside class="cartao coluna-estreita filtros-laterais" aria-labelledby="filtros-titulo">
+    <h2 id="filtros-titulo">Filtros</h2>
+    <label>
+      <span class="rotulo-campo">Unidade</span>
+      <select (change)="filtro('unidade', $event)">
+        <option value="" [selected]="!unidade()">Todas as unidades</option>
+        @for (u of unidades.value(); track u.slug) {
+          <option [value]="u.slug" [selected]="u.slug === unidade()">{{ u.nome }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span class="rotulo-campo">Curso</span>
+      <select (change)="filtro('curso', $event)">
+        <option value="" [selected]="!curso()">Todos os cursos</option>
+        @for (c of cursos(); track c.unidade + c.slug) {
+          <option [value]="c.slug" [selected]="c.slug === curso()">{{ c.nome }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span class="rotulo-campo">Tipo de documento</span>
+      <select (change)="filtro('tipo', $event)">
+        <option value="" [selected]="!tipo()">Todos os tipos</option>
+        @for (t of tipos; track t) {
+          <option [value]="t" [selected]="t === tipo()">{{ t | rotuloTipo }}</option>
+        }
+      </select>
+    </label>
+    <fieldset>
+      <legend>Versões</legend>
+      <label class="opcao">
+        <input
+          type="radio"
+          name="versoes"
+          [checked]="soVigentes()"
+          (change)="atualizar({ versoes: null })"
+        />
+        Só a versão vigente
+      </label>
+      <label class="opcao">
+        <input
+          type="radio"
+          name="versoes"
+          [checked]="!soVigentes()"
+          (change)="atualizar({ versoes: 'todas' })"
+        />
+        Todas as versões
+      </label>
+    </fieldset>
+    <label>
+      <span class="rotulo-campo">Coletado desde</span>
+      <input type="date" [value]="desde() ?? ''" (change)="filtro('desde', $event)" />
+    </label>
+    <button type="button" class="botao-secundario" (click)="limparFiltros()">Limpar filtros</button>
+  </aside>
+
+  <section class="coluna-larga resultados-area" aria-labelledby="resultados-titulo">
+    <div class="cabeca-resultados">
+      <h2 id="resultados-titulo" #tituloResultados tabindex="-1" class="pequeno">
+        @if (resumo(); as r) {
+          {{ r }}
+        } @else {
+          Resultados
+        }
+      </h2>
+      <label>
+        Ordenar por
+        <select (change)="atualizar({ ordem: valor($event) })">
+          @if (comTermo()) {
+            <option value="relevancia" [selected]="ordemAtual() === 'relevancia'">
+              Relevância
+            </option>
+          }
+          <option value="recentes" [selected]="ordemAtual() === 'recentes'">Mais recentes</option>
+          <option value="unidade" [selected]="ordemAtual() === 'unidade'">Unidade</option>
+        </select>
+      </label>
+    </div>
+
+    @if (erro(); as mensagem) {
+      <p class="erro" role="alert">{{ mensagem }}</p>
+    } @else if (carregando()) {
+      <p>Buscando…</p>
+    } @else {
+      <ol class="resultados">
+        @for (item of itens(); track item.versao.unidade + item.versao.curso + item.versao.sha256) {
+          @let v = item.versao;
+          <li class="cartao resultado">
+            <p class="meta">
+              <span class="meta-unidade">{{ nomesUnidades().get(v.unidade) ?? v.unidade }}</span>
+              <span>{{ v.tipo_documento | rotuloTipo }}</span>
+              @if (v.numero_versao) {
+                <span
+                  >Versão {{ v.numero_versao }} · {{ v.vigente ? 'vigente' : 'substituída' }}</span
+                >
+              }
+              <span>Coletado em {{ v.coletado_em | date: 'dd/MM/yyyy' }}</span>
+            </p>
+            <h3>
+              <a
+                [routerLink]="['/unidades', v.unidade, 'cursos', v.curso]"
+                [queryParams]="{ versao: v.sha256 }"
+                >{{ v.curso_nome }}</a
+              >
+            </h3>
+            <p class="discreto">{{ v.titulo || 'Sem título' }}</p>
+            @if (item.trechos.length) {
+              <p class="trecho">
+                @for (t of item.trechos; track $index) {
+                  @if (t.destaque) {
+                    <mark>{{ t.texto }}</mark>
+                  } @else {
+                    <span>{{ t.texto }}</span>
+                  }
+                }
+              </p>
             }
-          }
-        </p>
-        <p class="acoes">
-          <a [href]="api.url(r.versao.links.arquivo)" download
-            >Baixar documento<span class="visualmente-oculto"
-              >: {{ r.versao.curso_nome }}, {{ r.versao.titulo || 'sem título' }}</span
-            ></a
+            <p class="acoes">
+              <a
+                [routerLink]="['/unidades', v.unidade, 'cursos', v.curso]"
+                [queryParams]="{ versao: v.sha256 }"
+                fragment="versoes"
+                >Ver versões<span class="visualmente-oculto">: {{ v.curso_nome }}</span></a
+              >
+              <a [href]="api.url(v.links.arquivo)" download
+                >Baixar documento<span class="visualmente-oculto"
+                  >: {{ v.curso_nome }}, {{ v.titulo || 'sem título' }}</span
+                ></a
+              >
+              @if (v.links.texto; as texto) {
+                <a [href]="api.url(texto)" target="_blank" rel="noopener"
+                  >Ver texto extraído<span class="visualmente-oculto"
+                    >: {{ v.curso_nome }}, {{ v.titulo || 'sem título' }} (abre em nova aba)</span
+                  ></a
+                >
+              }
+            </p>
+          </li>
+        } @empty {
+          <li class="cartao">
+            {{
+              comTermo()
+                ? 'Nada encontrado. Tente outras palavras ou tire um filtro.'
+                : 'Nenhum documento com esses filtros.'
+            }}
+          </li>
+        }
+      </ol>
+
+      @if (paginaAtual() > 1 || temMais()) {
+        <nav class="paginacao" aria-label="Paginação">
+          <button
+            type="button"
+            [disabled]="paginaAtual() === 1"
+            (click)="irPara(paginaAtual() - 1)"
           >
-          @if (r.versao.links.texto; as texto) {
-            <a [href]="api.url(texto)" target="_blank" rel="noopener"
-              >Ver texto extraído<span class="visualmente-oculto"
-                >: {{ r.versao.curso_nome }}, {{ r.versao.titulo || 'sem título' }}</span
-              ><span class="visualmente-oculto"> (abre em nova aba)</span></a
-            >
-          }
-        </p>
-      </li>
-    } @empty {
-      <li class="discreto">Nada encontrado. Tente outras palavras ou tire um filtro.</li>
+            Anterior
+          </button>
+          <span aria-current="page"
+            ><span class="visualmente-oculto">Página </span>{{ paginaAtual() }}</span
+          >
+          <button type="button" [disabled]="!temMais()" (click)="irPara(paginaAtual() + 1)">
+            Próxima
+          </button>
+        </nav>
+      }
     }
-  </ol>
-}
+  </section>
+</div>

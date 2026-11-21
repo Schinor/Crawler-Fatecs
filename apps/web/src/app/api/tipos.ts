@@ -22,3 +22,7 @@ export type Perfil = Esquemas['Perfil'];
 export type SessaoAberta = Esquemas['SessaoAberta'];
 export type Coleta = Esquemas['Coleta'];
 export type StatusColeta = Esquemas['StatusColeta'];
+export type SituacaoUnidade = Esquemas['SituacaoUnidade'];
+export type SituacaoCurso = Esquemas['SituacaoCurso'];
+export type Situacao = SituacaoUnidade['situacao'];
+export type Plataforma = Esquemas['Plataforma'];

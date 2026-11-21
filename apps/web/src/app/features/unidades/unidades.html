@@ -1,50 +1,176 @@
-<h1>Unidades</h1>
-<p class="discreto">
-  Documentos curriculares das Fatecs do Polo Regional 08, coletados toda semana dos sites das
-  unidades.
-</p>
+<div class="titulo-pagina">
+  <h1>Unidades e coletas</h1>
+  <p class="introducao">
+    Sites monitorados pelo crawler, o resultado da última coleta e os cursos de cada unidade.
+  </p>
+</div>
 
 <app-avisos-banner [avisos]="avisos.value()" />
 
 @if (erro(); as mensagem) {
   <p class="erro" role="alert">{{ mensagem }}</p>
-} @else if (unidades.isLoading()) {
-  <p aria-live="polite">Carregando…</p>
+} @else if (unidades.isLoading() || situacao.isLoading()) {
+  <p>Carregando…</p>
 } @else {
+  <section class="cartao" aria-labelledby="unidades-titulo">
+    <h2 id="unidades-titulo">Unidades do Polo Regional 08</h2>
+    <div class="tabela-rolavel">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Unidade</th>
+            <th scope="col">Plataforma do site</th>
+            <th scope="col">Cursos com documentos</th>
+            <th scope="col">Última coleta</th>
+            <th scope="col">Situação</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of unidades.value(); track u.slug) {
+            @let s = porUnidade().get(u.slug);
+            <tr>
+              <td>
+                <a [href]="'#unidade-' + u.slug" (click)="$event.preventDefault(); ir(u.slug)"
+                  ><strong>{{ u.nome }}</strong></a
+                >
+                <span class="bloco discreto">{{ u.cidade }}</span>
+              </td>
+              <td>{{ plataforma(u.plataforma) }}</td>
+              <td>{{ cursosComDocumento(u) }} de {{ u.cursos.length }}</td>
+              <td>
+                {{ s?.ultima_coleta ? (s!.ultima_coleta | date: 'dd/MM/yyyy HH:mm') : '—' }}
+              </td>
+              <td>
+                <span [class]="'selo ' + situacoes[s?.situacao ?? 'sem_coleta'].classe">{{
+                  situacoes[s?.situacao ?? 'sem_coleta'].rotulo
+                }}</span>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">Nenhuma unidade cadastrada.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="pequeno discreto">
+      “Requer atenção”: algum curso sem documento encontrado ou com o arquivo bloqueado. “Falha”: o
+      site não respondeu.
+    </p>
+  </section>
+
   @for (u of unidades.value(); track u.slug) {
     <section class="cartao" [attr.aria-labelledby]="'unidade-' + u.slug">
-      <h2 [id]="'unidade-' + u.slug">{{ u.nome }}</h2>
-      <p class="discreto">
-        {{ u.cidade }} ·
+      <div class="cartao-cabeca">
+        <h2 [id]="'unidade-' + u.slug" tabindex="-1">{{ u.nome }}</h2>
         <a [href]="u.site_url" target="_blank" rel="noopener noreferrer"
-          >site da unidade<span class="visualmente-oculto">
+          >Site da unidade<span class="visualmente-oculto">
             {{ u.nome }} (abre em nova aba)</span
           ></a
         >
-      </p>
+      </div>
       <ul class="lista-cursos">
         @for (c of u.cursos; track c.slug) {
           @let r = resumo(u.slug, c.slug);
+          @let sc = situacaoDoCurso(u.slug, c.slug);
           <li>
-            <a [routerLink]="['/unidades', u.slug, 'cursos', c.slug]">{{ c.nome }}</a>
-            <span class="discreto">
-              @if (r.documentos) {
-                {{ r.documentos }} {{ r.documentos === 1 ? 'documento' : 'documentos' }} · coletado
-                em {{ r.ultima | date: 'dd/MM/yyyy' }}
-              } @else {
-                nenhum documento
-              }
+            <span>
+              <a [routerLink]="['/unidades', u.slug, 'cursos', c.slug]">{{ c.nome }}</a>
+              <span class="bloco discreto">
+                {{ r.documentos }} {{ r.documentos === 1 ? 'documento' : 'documentos' }}
+                @if (sc?.ultima_coleta) {
+                  · coletado em {{ sc!.ultima_coleta | date: 'dd/MM/yyyy' }}
+                }
+              </span>
             </span>
-            @if (r.avisos) {
-              <span class="selo selo-alerta">precisa de ação</span>
-            }
+            <span class="acoes">
+              @if (r.avisos) {
+                <span class="selo selo-alerta">Precisa de ação</span>
+              }
+              <span [class]="'selo ' + situacoes[sc?.situacao ?? 'sem_coleta'].classe">{{
+                situacoes[sc?.situacao ?? 'sem_coleta'].rotulo
+              }}</span>
+            </span>
           </li>
         } @empty {
           <li class="discreto">Nenhum curso cadastrado.</li>
         }
       </ul>
     </section>
-  } @empty {
-    <p>Nenhuma unidade cadastrada. Rode <code>fatecorg-crawler importar</code>.</p>
+  }
+
+  @if (auth.ehAdmin()) {
+    <section class="cartao" aria-labelledby="registro-titulo">
+      <div class="cartao-cabeca">
+        <div class="titulo-pagina">
+          <h2 id="registro-titulo">Registro da última coleta</h2>
+          <p class="pequeno discreto">
+            Só para o administrador do polo: o resultado de cada curso, com os erros.
+          </p>
+        </div>
+        <label class="filtros">
+          Mostrar
+          <select (change)="filtrar($event)">
+            <option value="todas" [selected]="filtro() === 'todas'">Todos os cursos</option>
+            <option value="problemas" [selected]="filtro() === 'problemas'">Só com problema</option>
+            <option value="novas" [selected]="filtro() === 'novas'">Com documentos novos</option>
+          </select>
+        </label>
+      </div>
+      @if (coletas.error()) {
+        <p class="erro" role="alert">Não foi possível carregar o registro das coletas.</p>
+      } @else if (coletas.isLoading()) {
+        <p>Carregando…</p>
+      } @else if (registro().length === 0) {
+        <p>Nenhuma coleta gravada no banco ainda.</p>
+      } @else {
+        <div class="tabela-rolavel">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Curso</th>
+                <th scope="col">Coleta</th>
+                <th scope="col">Resultado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of visiveis(); track c.chave) {
+                <tr>
+                  <td>
+                    @if (c.curso === '-') {
+                      {{ c.nome }}
+                    } @else {
+                      <a [routerLink]="['/unidades', c.unidade, 'cursos', c.curso]">{{ c.nome }}</a>
+                    }
+                    <span class="bloco discreto">{{ c.unidade }}</span>
+                  </td>
+                  <td>{{ c.iniciadaEm | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>
+                    <span class="acoes">
+                      @for (s of c.situacoes; track s.status) {
+                        <span class="selo" [class.selo-ok]="s.ok" [class.selo-atencao]="!s.ok">
+                          {{ s.rotulo }}
+                          @if (s.quantidade > 1) {
+                            ({{ s.quantidade }})
+                          }
+                        </span>
+                      }
+                    </span>
+                    @for (e of c.erros; track e) {
+                      <span class="discreto bloco">{{ e }}</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3">Nenhum curso com esse filtro.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
   }
 }

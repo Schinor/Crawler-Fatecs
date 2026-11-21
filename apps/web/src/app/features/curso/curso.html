@@ -1,116 +1,291 @@
 <nav aria-label="Trilha" class="trilha">
-  <a routerLink="/">Unidades</a> › {{ cadastro().unidade?.nome ?? unidade() }}
+  <ol>
+    <li><a routerLink="/unidades">Unidades e coletas</a></li>
+    <li>{{ cadastro().unidade?.nome ?? unidade() }}</li>
+    <li aria-current="page">{{ cadastro().curso?.nome ?? curso() }}</li>
+  </ol>
 </nav>
-<h1>{{ cadastro().curso?.nome ?? curso() }}</h1>
-@if (cadastro().curso; as c) {
-  <p class="discreto">
-    <a [href]="c.url" target="_blank" rel="noopener noreferrer"
-      >Página do curso no site<span class="visualmente-oculto"> (abre em nova aba)</span></a
-    >
-  </p>
-}
+
+<div class="cabeca-pagina">
+  <div class="titulo-pagina">
+    <p class="acoes">
+      <span class="sobretitulo">{{ cadastro().unidade?.nome ?? unidade() }}</span>
+      @if (vigente(); as v) {
+        <span class="selo selo-ok">Versão vigente</span>
+      }
+    </p>
+    <h1>{{ cadastro().curso?.nome ?? curso() }}</h1>
+    @if (documento(); as d) {
+      <p class="introducao">
+        {{ d.tipo | rotuloTipo }} · {{ d.versoes.length }}
+        {{ d.versoes.length === 1 ? 'versão registrada' : 'versões registradas' }} desde
+        {{ d.versoes[d.versoes.length - 1].coletado_em | date: 'dd/MM/yyyy' }}
+      </p>
+    }
+  </div>
+  @if (vigente(); as v) {
+    <div class="botoes">
+      <a
+        [routerLink]="[]"
+        [queryParams]="{ versao: v.sha256 }"
+        fragment="versoes"
+        class="botao-secundario"
+        >Comparar versões</a
+      >
+      <a [href]="api.url(v.links.arquivo)" download class="botao">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path
+            d="M9 2.5v9M5 8l4 4 4-4M3 15.5h12"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Baixar {{ v.formato.toUpperCase() }}
+      </a>
+    </div>
+  }
+</div>
 
 <app-avisos-banner [avisos]="avisos.value()" />
 
 @if (erro(); as mensagem) {
   <p class="erro" role="alert">{{ mensagem }}</p>
 } @else if (versoes.isLoading()) {
-  <p aria-live="polite">Carregando…</p>
+  <p>Carregando…</p>
+} @else if (!documento()) {
+  <section class="cartao">
+    <p>Nenhum documento deste curso foi coletado ainda.</p>
+    <p>
+      <a routerLink="/enviar" [queryParams]="{ unidade: unidade(), curso: curso() }"
+        >Enviar uma versão manualmente</a
+      >
+    </p>
+  </section>
 } @else {
-  @for (g of grupos(); track g.tipo) {
-    <section class="cartao" [attr.aria-labelledby]="'grupo-' + g.tipo">
-      <h2 [id]="'grupo-' + g.tipo">
-        {{ g.tipo | rotuloTipo }}
-        <span class="discreto">
-          · {{ g.documentos.length }} {{ g.documentos.length === 1 ? 'arquivo' : 'arquivos' }}
-        </span>
-      </h2>
-      @for (d of g.documentos; track d.chave) {
-        <ol class="linha-do-tempo" [attr.aria-label]="d.versoes[0].titulo || 'Documento'">
-          @for (v of d.versoes; track v.sha256; let primeira = $first) {
-            <li [class.anterior]="!primeira">
-              <p>
-                <strong>{{ v.coletado_em | date: 'dd/MM/yyyy HH:mm' }}</strong>
-                @if (d.versoes.length > 1) {
-                  @if (primeira) {
-                    <span class="selo selo-ok">versão atual</span>
-                  } @else {
-                    <span class="selo">versão anterior</span>
-                  }
-                }
-                <span class="selo">{{ v.origem | rotuloOrigem }}</span>
-                @if (v.so_arquivo_mudou) {
-                  <span
-                    class="selo"
-                    title="O arquivo é novo, mas o texto é igual ao da versão anterior"
-                    >mudou só o arquivo</span
-                  >
-                }
-                @if (v.precisa_ocr) {
-                  <span
-                    class="selo selo-alerta"
-                    title="O PDF parece ser imagem: o texto não foi extraído"
-                    >sem texto (imagem)</span
-                  >
-                }
-              </p>
-              <p>{{ v.titulo || 'Sem título' }}</p>
-              <p class="discreto">
-                {{ v.formato.toUpperCase() }} · {{ v.tamanho_bytes | tamanho }}
-                @if (v.paginas) {
-                  · {{ v.paginas }} {{ v.paginas === 1 ? 'página' : 'páginas' }}
-                }
-                ·
-                <abbr title="Identificador do arquivo (SHA-256)">{{ v.sha256.slice(0, 12) }}</abbr>
-              </p>
-              <p class="acoes">
-                <a [href]="api.url(v.links.arquivo)" download
-                  >Baixar documento<span class="visualmente-oculto"
-                    >: {{ v.titulo || 'sem título' }},
-                    {{ v.coletado_em | date: 'dd/MM/yyyy' }}</span
-                  ></a
-                >
-                @if (primeira && d.versoes[1]?.links?.texto && v.links.texto) {
-                  <a
-                    [routerLink]="['comparar']"
-                    [queryParams]="{ de: d.versoes[1].sha256, para: v.sha256 }"
-                    >Comparar com a anterior<span class="visualmente-oculto"
-                      >: {{ v.titulo || 'sem título' }},
-                      {{ v.coletado_em | date: 'dd/MM/yyyy' }}</span
-                    ></a
-                  >
-                }
-                @if (v.links.texto; as texto) {
-                  <a [href]="api.url(texto)" target="_blank" rel="noopener"
-                    >Ver texto extraído<span class="visualmente-oculto"
-                      >: {{ v.titulo || 'sem título' }},
-                      {{ v.coletado_em | date: 'dd/MM/yyyy' }}</span
-                    ><span class="visualmente-oculto"> (abre em nova aba)</span></a
-                  >
-                }
-                @if (v.arquivo_url; as original) {
-                  <a [href]="original" target="_blank" rel="noopener noreferrer"
-                    >Original no site<span class="visualmente-oculto"
-                      >: {{ v.titulo || 'sem título' }},
-                      {{ v.coletado_em | date: 'dd/MM/yyyy' }}</span
-                    ><span class="visualmente-oculto"> (abre em nova aba)</span></a
-                  >
-                }
-              </p>
-            </li>
+  @let d = documento()!;
+  @let v = vigente()!;
+  @if (documentos().length > 1) {
+    <label class="cartao">
+      <span class="rotulo-campo">Documento</span>
+      <select (change)="escolherDocumento($event)">
+        @for (doc of documentos(); track doc.chave) {
+          <option [value]="doc.versoes[0].sha256" [selected]="doc.chave === d.chave">
+            {{ rotuloDocumento(doc) }}
+          </option>
+        }
+      </select>
+      <span class="pequeno discreto"
+        >Este curso tem {{ documentos().length }} documentos publicados. Cada um tem o seu
+        histórico.</span
+      >
+    </label>
+  }
+
+  <div class="colunas">
+    <section class="cartao coluna-larga" aria-labelledby="texto-titulo">
+      <div class="cartao-cabeca">
+        <h2 id="texto-titulo">Texto extraído</h2>
+        @if (texto.value()) {
+          <label>
+            <span class="visualmente-oculto">Buscar neste documento</span>
+            <input
+              type="search"
+              placeholder="Buscar neste documento"
+              [value]="termo()"
+              (input)="termo.set(valor($event))"
+            />
+          </label>
+        }
+      </div>
+      @if (!v.links.texto) {
+        <p>
+          Este arquivo ({{ v.formato.toUpperCase() }}) não tem texto extraído. Baixe o documento
+          para ler.
+        </p>
+      } @else if (texto.isLoading()) {
+        <p>Carregando o texto…</p>
+      } @else if (texto.error()) {
+        <p class="erro" role="alert">Não foi possível carregar o texto extraído.</p>
+      } @else {
+        @if (v.precisa_ocr) {
+          <p class="pequeno discreto">O PDF parece ser imagem: o texto pode estar incompleto.</p>
+        }
+        <div class="texto-extraido" tabindex="0" role="region" aria-label="Conteúdo do documento">
+          @for (p of trechos().partes; track $index) {
+            @if (p.destaque) {
+              <mark>{{ p.texto }}</mark>
+            } @else {
+              <span>{{ p.texto }}</span>
+            }
           }
-        </ol>
+        </div>
       }
     </section>
-  } @empty {
-    <p>Nenhum documento deste curso foi coletado ainda.</p>
-  }
-  <p class="acoes">
-    @if (comparaveis() >= 2) {
-      <a [routerLink]="['comparar']">Comparar versões</a>
+
+    <aside class="cartao coluna-estreita" aria-labelledby="meta-titulo">
+      <h2 id="meta-titulo">Metadados da coleta</h2>
+      <dl class="metadados">
+        <div>
+          <dt>Fonte</dt>
+          <dd>{{ fonte() }}</dd>
+        </div>
+        <div>
+          <dt>Página de origem</dt>
+          <dd>
+            <a [href]="v.pagina_url" target="_blank" rel="noopener noreferrer"
+              >{{ v.pagina_url }}<span class="visualmente-oculto"> (abre em nova aba)</span></a
+            >
+          </dd>
+        </div>
+        @if (v.arquivo_url; as original) {
+          <div>
+            <dt>Arquivo original</dt>
+            <dd>
+              <a [href]="original" target="_blank" rel="noopener noreferrer"
+                >Abrir no site da unidade<span class="visualmente-oculto">
+                  (abre em nova aba)</span
+                ></a
+              >
+            </dd>
+          </div>
+        }
+        <div>
+          <dt>Última verificação</dt>
+          <dd>
+            @if (verificacao()?.ultima_coleta; as quando) {
+              {{ quando | date: 'dd/MM/yyyy HH:mm' }} ·
+              {{ situacoes[verificacao()!.situacao].rotulo.toLowerCase() }}
+            } @else {
+              Sem coleta registrada
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>SHA-256 da versão vigente</dt>
+          <dd>
+            <code>{{ v.sha256 }}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>Arquivo</dt>
+          <dd>
+            {{ v.formato.toUpperCase() }} · {{ v.tamanho_bytes | tamanho }}
+            @if (v.paginas) {
+              · {{ v.paginas }} {{ v.paginas === 1 ? 'página' : 'páginas' }}
+            }
+          </dd>
+        </div>
+      </dl>
+    </aside>
+  </div>
+
+  <section id="versoes" class="cartao" aria-labelledby="historico-titulo">
+    <div class="cabeca-pagina">
+      <div class="titulo-pagina">
+        <h2 id="historico-titulo">Histórico de versões</h2>
+        <p class="pequeno discreto">
+          Cada versão é imutável: uma mudança no arquivo gera um novo hash e um novo registro.
+        </p>
+      </div>
+      @if (comparaveis().length > 1) {
+        <form class="comparar-form" (submit)="$event.preventDefault(); comparar()">
+          <label>
+            Comparar
+            <select (change)="de.set(valor($event))">
+              @for (c of comparaveis(); track c.sha256; let i = $index) {
+                <option
+                  [value]="c.sha256"
+                  [selected]="(de() ?? comparaveis()[1].sha256) === c.sha256"
+                >
+                  {{ rotuloVersao(c) }}
+                </option>
+              }
+            </select>
+          </label>
+          <label>
+            com
+            <select (change)="para.set(valor($event))">
+              @for (c of comparaveis(); track c.sha256) {
+                <option
+                  [value]="c.sha256"
+                  [selected]="(para() ?? comparaveis()[0].sha256) === c.sha256"
+                >
+                  {{ rotuloVersao(c) }}
+                </option>
+              }
+            </select>
+          </label>
+          <button type="submit">Comparar</button>
+        </form>
+      }
+    </div>
+    <div class="tabela-rolavel">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Versão</th>
+            <th scope="col">Detectada em</th>
+            <th scope="col">SHA-256</th>
+            <th scope="col">Situação</th>
+            <th scope="col"><span class="visualmente-oculto">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (x of d.versoes; track x.sha256) {
+            <tr>
+              <td>
+                <strong>{{ x.numero_versao ?? '—' }}</strong>
+              </td>
+              <td>{{ x.coletado_em | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <code [title]="x.sha256">{{ x.sha256.slice(0, 12) }}</code>
+              </td>
+              <td>
+                <span class="acoes">
+                  @if (x.vigente) {
+                    <span class="selo selo-ok">Vigente</span>
+                  } @else {
+                    <span class="selo">Substituída</span>
+                  }
+                  @if (x.so_arquivo_mudou) {
+                    <span class="selo">Só o arquivo mudou</span>
+                  }
+                  @if (x.origem === 'upload') {
+                    <span class="selo">Enviado manualmente</span>
+                  }
+                  @if (x.precisa_ocr) {
+                    <span class="selo selo-alerta">Sem texto (imagem)</span>
+                  }
+                </span>
+              </td>
+              <td>
+                <span class="acoes">
+                  <a [href]="api.url(x.links.arquivo)" download
+                    >Baixar<span class="visualmente-oculto"
+                      >: versão {{ x.numero_versao }},
+                      {{ x.coletado_em | date: 'dd/MM/yyyy' }}</span
+                    ></a
+                  >
+                  @if (x.links.texto; as t) {
+                    <a [href]="api.url(t)" target="_blank" rel="noopener"
+                      >Texto<span class="visualmente-oculto"
+                        >: versão {{ x.numero_versao }} (abre em nova aba)</span
+                      ></a
+                    >
+                  }
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (comparaveis().length < 2) {
+      <p class="pequeno discreto">
+        A comparação aparece quando o documento tiver duas versões com texto.
+      </p>
     }
-    <a routerLink="/enviar" [queryParams]="{ unidade: unidade(), curso: curso() }"
-      >Enviar uma versão manualmente</a
-    >
-  </p>
+  </section>
 }

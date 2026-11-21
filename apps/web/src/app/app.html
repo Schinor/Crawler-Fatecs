@@ -1,26 +1,76 @@
-<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<a class="pular" href="#conteudo" (click)="pularParaConteudo($event)">Pular para o conteúdo</a>
 <p class="visualmente-oculto" role="status" aria-live="polite">{{ anuncio.mensagem() }}</p>
-<header class="topo">
-  <div class="largura">
-    <a routerLink="/" class="marca">FatecOrg</a>
-    <nav aria-label="Principal">
-      <a routerLink="/" routerLinkActive="ativo" [routerLinkActiveOptions]="{ exact: true }"
-        >Unidades</a
+<header>
+  <div class="cabecalho">
+    <div class="largura cabecalho-linha">
+      <a routerLink="/" class="marca">
+        <span>
+          <span class="marca-polo">Centro Paula Souza · Polo Regional 08</span>
+          <span class="marca-nome">FatecOrg</span>
+        </span>
+      </a>
+      <div class="ferramentas">
+        <div role="group" aria-label="Acessibilidade" class="ferramentas">
+          <button
+            type="button"
+            class="ferramenta"
+            [disabled]="!preferencias.podeAumentar()"
+            (click)="preferencias.aumentar()"
+          >
+            A+<span class="visualmente-oculto"> aumentar o tamanho da fonte</span>
+          </button>
+          <button
+            type="button"
+            class="ferramenta"
+            [disabled]="!preferencias.podeDiminuir()"
+            (click)="preferencias.diminuir()"
+          >
+            A−<span class="visualmente-oculto"> diminuir o tamanho da fonte</span>
+          </button>
+          <button
+            type="button"
+            class="ferramenta"
+            aria-label="Alto contraste"
+            [attr.aria-pressed]="preferencias.altoContraste()"
+            (click)="preferencias.alternarContraste()"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.5" />
+              <path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+        <div class="conta">
+          @if (auth.usuario(); as u) {
+            <span class="conta-nome">{{ u.nome }}</span>
+            <button
+              type="button"
+              class="ferramenta"
+              (click)="sair()"
+              [attr.aria-label]="'Sair da conta de ' + u.nome"
+            >
+              Sair
+            </button>
+          } @else {
+            <a routerLink="/entrar" class="ferramenta">Entrar</a>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="menu">
+    <nav class="largura" aria-label="Principal">
+      <a
+        routerLink="/"
+        routerLinkActive
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        >Painel</a
       >
-      <a routerLink="/busca" routerLinkActive="ativo">Buscar</a>
-      <a routerLink="/documentos" routerLinkActive="ativo">Documentos</a>
+      <a routerLink="/busca" routerLinkActive ariaCurrentWhenActive="page">Buscar PPCs</a>
+      <a routerLink="/unidades" routerLinkActive ariaCurrentWhenActive="page">Unidades e coletas</a>
       @if (auth.podeEnviar()) {
-        <a routerLink="/enviar" routerLinkActive="ativo">Enviar</a>
-      }
-      @if (auth.ehAdmin()) {
-        <a routerLink="/admin/coletas" routerLinkActive="ativo">Coletas</a>
-      }
-      @if (auth.usuario(); as u) {
-        <button type="button" (click)="sair()" [attr.aria-label]="'Sair da conta de ' + u.nome">
-          Sair
-        </button>
-      } @else {
-        <a routerLink="/entrar" routerLinkActive="ativo">Entrar</a>
+        <a routerLink="/enviar" routerLinkActive ariaCurrentWhenActive="page">Enviar documento</a>
       }
     </nav>
   </div>
@@ -28,6 +78,9 @@
 <main id="conteudo" class="largura" tabindex="-1">
   <router-outlet />
 </main>
-<footer class="largura discreto">
-  Projeto Integrador · Fatec Pompeia · Polo Regional 08 do Centro Paula Souza
+<footer class="rodape">
+  <div class="largura">
+    <div><strong>FatecOrg</strong> · Projeto Integrador III, Fatec Pompeia</div>
+    <div>Dados coletados dos sites públicos das Fatecs do Polo Regional 08</div>
+  </div>
 </footer>

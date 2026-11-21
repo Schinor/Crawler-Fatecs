@@ -60,6 +60,8 @@ export function versao(parcial: Partial<Versao> = {}): Versao {
     pagina_url: 'https://fatecmarilia.cps.sp.gov.br/alimentos',
     arquivo_url: 'https://bkpsitecpsnew.blob.core.windows.net/matriz.pdf',
     coletado_em: '2026-10-12T03:00:00Z',
+    numero_versao: 1,
+    vigente: true,
     links: { arquivo: `${base}/arquivo`, texto: `${base}/texto` },
     ...parcial,
   };

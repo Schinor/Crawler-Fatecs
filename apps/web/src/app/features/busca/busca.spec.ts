@@ -1,31 +1,47 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { vi } from 'vitest';
 
+import { Anuncio } from '../../core/anuncio';
 import { configurar, responder } from '../../testes/configurar';
 import { UNIDADES, versao } from '../../testes/dados';
-import { Anuncio } from '../../core/anuncio';
-import { Busca } from './busca';
+import { Busca, POR_PAGINA } from './busca';
 
 describe('Busca', () => {
-  /** Monta a tela e responde /unidades. Quem chama responde /busca antes do whenStable. */
-  function montar(q?: string) {
+  /** Monta a tela e responde /unidades. Quem chama responde /busca ou /ppcs antes do whenStable. */
+  function montar(entradas: Record<string, string> = {}) {
     const http = configurar();
     const fixture = TestBed.createComponent(Busca);
-    if (q) fixture.componentRef.setInput('q', q);
+    for (const [chave, valor] of Object.entries(entradas)) {
+      fixture.componentRef.setInput(chave, valor);
+    }
     fixture.detectChanges();
     responder(http, '/unidades', UNIDADES);
     return { http, fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('não busca com menos de 2 letras', async () => {
-    const { http, fixture, el } = montar('a');
+  const resultado = (n: number) => ({
+    versao: versao({ sha256: String(n % 10).repeat(64), curso_nome: `Curso ${n}` }),
+    relevancia: 1,
+    trechos: [],
+  });
+
+  it('sem termo, lista os documentos (antiga tela Documentos), só os vigentes', async () => {
+    const { http, fixture, el } = montar({ q: 'a' });
+    responder(http, '/ppcs', [
+      versao({ sha256: '1'.repeat(64), titulo: 'Atual', vigente: true, numero_versao: 2 }),
+      versao({ sha256: '2'.repeat(64), titulo: 'Antiga', vigente: false, numero_versao: 1 }),
+    ]);
     await fixture.whenStable();
     http.expectNone((r) => r.url === '/api/busca');
-    expect(el.textContent).toContain('Digite ao menos 2 letras');
+    const titulos = [...el.querySelectorAll('.resultado .discreto')].map((p) => p.textContent);
+    expect(titulos).toEqual(['Atual']);
+    expect(el.querySelector('.meta')?.textContent).toContain('Versão 2 · vigente');
+    expect(el.querySelector('#resultados-titulo')?.textContent?.trim()).toBe('1 documento');
   });
 
   it('mostra os trechos com o termo destacado, como texto', async () => {
-    const { http, fixture, el } = montar('estagio');
+    const { http, fixture, el } = montar({ q: 'estagio' });
     const params = responder(http, '/busca', [
       {
         versao: versao({ curso_nome: 'CST em Alimentos' }),
@@ -38,40 +54,90 @@ describe('Busca', () => {
       },
     ]);
     expect(params.get('q')).toBe('estagio');
+    expect(params.get('vigentes')).toBe('true');
+    expect(params.get('limite')).toBe(String(POR_PAGINA + 1));
     await fixture.whenStable();
-    expect(el.textContent).toContain('1 documento encontrado');
+    expect(el.textContent).toContain('1 resultado para “estagio”');
     expect(el.querySelector('mark')?.textContent).toBe('Estágio');
     expect(el.querySelector('.trecho')?.textContent).toBe('O Estágio é <b>obrigatório</b>');
     expect(el.querySelector('.trecho b')).toBeNull(); // A-8: nada de HTML vindo da API
-    expect(el.querySelector('h2 a')?.getAttribute('href')).toBe(
-      '/unidades/marilia/cursos/alimentos',
+    expect(el.querySelector('h3 a')?.getAttribute('href')).toBe(
+      `/unidades/marilia/cursos/alimentos?versao=${'a'.repeat(64)}`,
     );
   });
 
-  it('avisa o leitor de tela quantos documentos achou', async () => {
-    const { http, fixture } = montar('estagio');
-    responder(http, '/busca', [{ versao: versao(), relevancia: 1, trechos: [] }]);
+  it('avisa o leitor de tela quantos resultados achou', async () => {
+    const { http, fixture } = montar({ q: 'estagio' });
+    responder(http, '/busca', [resultado(1)]);
     await fixture.whenStable();
     await new Promise((r) => setTimeout(r, 150));
-    expect(TestBed.inject(Anuncio).mensagem()).toBe('1 documento encontrado');
+    expect(TestBed.inject(Anuncio).mensagem()).toBe('1 resultado para “estagio”');
   });
 
-  it('manda os filtros para a API', async () => {
-    const http = configurar();
-    const fixture = TestBed.createComponent(Busca);
-    fixture.componentRef.setInput('q', 'tcc');
-    fixture.componentRef.setInput('tipo', 'ppc');
-    fixture.componentRef.setInput('unidade', 'pompeia');
-    fixture.detectChanges();
-    responder(http, '/unidades', UNIDADES);
+  it('manda filtros, ordem e página para a API', async () => {
+    const { http, fixture, el } = montar({
+      q: 'tcc',
+      tipo: 'ppc',
+      unidade: 'pompeia',
+      curso: 'big-data',
+      versoes: 'todas',
+      desde: '2026-01-01',
+      ordem: 'recentes',
+      pagina: '3',
+    });
     const params = responder(http, '/busca', []);
-    expect([params.get('tipo'), params.get('unidade')]).toEqual(['ppc', 'pompeia']);
+    expect(Object.fromEntries(params.keys().map((k) => [k, params.get(k)]))).toEqual({
+      q: 'tcc',
+      tipo: 'ppc',
+      unidade: 'pompeia',
+      curso: 'big-data',
+      vigentes: 'false',
+      desde: '2026-01-01',
+      ordem: 'recentes',
+      limite: String(POR_PAGINA + 1),
+      deslocamento: String(2 * POR_PAGINA),
+    });
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nada encontrado');
+    expect(el.textContent).toContain('Nada encontrado');
+  });
+
+  it('pagina: há próxima quando a API devolve um a mais', async () => {
+    const { http, fixture, el } = montar({ q: 'estagio' });
+    responder(
+      http,
+      '/busca',
+      Array.from({ length: POR_PAGINA + 1 }, (_, i) => resultado(i)),
+    );
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.resultado').length).toBe(POR_PAGINA);
+    const [anterior, proxima] = [...el.querySelectorAll<HTMLButtonElement>('.paginacao button')];
+    expect(anterior.disabled).toBe(true);
+    expect(proxima.disabled).toBe(false);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    proxima.click();
+    expect(navegar).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { pagina: 2 } }),
+    );
+  });
+
+  it('trocar de unidade limpa o curso e volta para a página 1', async () => {
+    const { http, fixture, el } = montar({ unidade: 'pompeia', curso: 'big-data' });
+    responder(http, '/ppcs', []);
+    await fixture.whenStable();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const select = el.querySelector<HTMLSelectElement>('aside select')!;
+    select.value = 'marilia';
+    select.dispatchEvent(new Event('change'));
+    expect(navegar).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { pagina: null, unidade: 'marilia', curso: null } }),
+    );
   });
 
   it('leva o texto digitado para a URL depois de uma pausa', async () => {
-    const { fixture, el } = montar();
+    const { http, fixture, el } = montar();
+    responder(http, '/ppcs', []);
     await fixture.whenStable();
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const campo = el.querySelector<HTMLInputElement>('input[type=search]')!;
@@ -82,7 +148,7 @@ describe('Busca', () => {
     await new Promise((r) => setTimeout(r, 400));
     expect(navegar).toHaveBeenCalledWith(
       [],
-      expect.objectContaining({ queryParams: { q: 'gestao' } }),
+      expect.objectContaining({ queryParams: { pagina: null, q: 'gestao' } }),
     );
   });
 });
