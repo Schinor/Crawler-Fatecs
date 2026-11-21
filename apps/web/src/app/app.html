@@ -75,6 +75,7 @@
         <a routerLink="/enviar" routerLinkActive ariaCurrentWhenActive="page">Enviar documento</a>
       }
       @if (auth.ehAdmin()) {
+        <a routerLink="/admin/cadastro" routerLinkActive ariaCurrentWhenActive="page">Cadastro</a>
         <a routerLink="/admin/usuarios" routerLinkActive ariaCurrentWhenActive="page">Usuários</a>
       }
     </nav>

@@ -2,7 +2,17 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { ContaComSenha, Execucao, Perfil, TipoDocumento, Usuario, Versao } from './tipos';
+import {
+  ContaComSenha,
+  CursoSeed,
+  Execucao,
+  Perfil,
+  Plataforma,
+  TipoDocumento,
+  Unidade,
+  Usuario,
+  Versao,
+} from './tipos';
 
 /**
  * Endereço da API. No desenvolvimento, o `ng serve` repassa `/api` para o uvicorn
@@ -60,6 +70,49 @@ export class Api {
       senha_atual: senhaAtual,
       senha_nova: senhaNova,
     });
+  }
+
+  /** Cadastro de unidades e cursos (admin do polo). O crawler lê o catálogo do banco. */
+  criarUnidade(dados: {
+    slug: string;
+    nome: string;
+    cidade: string;
+    site_url: string;
+    plataforma: Plataforma;
+  }): Observable<Unidade> {
+    return this.http.post<Unidade>(this.url('/cadastro/unidades'), dados);
+  }
+
+  mudarUnidade(
+    slug: string,
+    dados: Partial<{
+      nome: string;
+      cidade: string;
+      site_url: string;
+      plataforma: Plataforma;
+      ativa: boolean;
+    }>,
+  ): Observable<Unidade> {
+    return this.http.patch<Unidade>(this.url(`/cadastro/unidades/${slug}`), dados);
+  }
+
+  criarCurso(unidade: string, dados: { nome: string; url: string }): Observable<CursoSeed> {
+    return this.http.post<CursoSeed>(this.url(`/cadastro/unidades/${unidade}/cursos`), dados);
+  }
+
+  mudarCurso(
+    unidade: string,
+    curso: string,
+    dados: Partial<{ nome: string; url: string; ativo: boolean }>,
+  ): Observable<CursoSeed> {
+    return this.http.patch<CursoSeed>(
+      this.url(`/cadastro/unidades/${unidade}/cursos/${curso}`),
+      dados,
+    );
+  }
+
+  ignorarSugestao(id: number): Observable<void> {
+    return this.http.post<void>(this.url(`/cadastro/sugestoes/${id}/ignorar`), null);
   }
 
   /** Upload manual. O interceptor de autenticação acrescenta o token da sessão. */

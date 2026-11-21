@@ -35,6 +35,7 @@ from fatecorg_core.repositories import (
     AvisoRepo,
     CatalogoRepo,
     ColetaRepo,
+    SugestaoRepo,
     UsuarioRepo,
     VersaoRepo,
 )
@@ -124,6 +125,13 @@ def montar():
         coletas.registrar(Coleta(unidade_slug="marilia", curso_slug="gestao-comercial",
                                  curso_nome=gc, iniciada_em=SEMANA_2,
                                  status=StatusColeta.NOVO_PPC))  # fmt: skip
+        # Um curso que o menu do site lista e não está cadastrado (como foi o DSM de Marília)
+        SugestaoRepo(s).registrar(
+            "marilia",
+            {"https://fatecmarilia.cps.sp.gov.br/gestao-da-producao-industrial/":
+             "Gestão da Produção Industrial"},
+            SEMANA_2,
+        )  # fmt: skip
         usuarios = UsuarioRepo(s)
         usuarios.criar("admin@e2e.invalid", "Admin E2E", gerar_hash(SENHA), Perfil.ADMIN_POLO)
         usuarios.criar("coord@e2e.invalid", "Coordenação E2E", gerar_hash(SENHA),

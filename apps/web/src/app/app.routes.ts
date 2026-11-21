@@ -51,6 +51,12 @@ export const routes: Routes = [
     canActivate: [exigirAdmin],
     loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.Usuarios),
   },
+  {
+    path: 'admin/cadastro',
+    title: 'Cadastro · FatecOrg',
+    canActivate: [exigirAdmin],
+    loadComponent: () => import('./features/cadastro/cadastro').then((m) => m.Cadastro),
+  },
   // Endereços antigos: a lista de documentos virou a busca sem termo, e o painel de coletas foi
   // para Unidades e coletas
   { path: 'documentos', redirectTo: 'busca' },

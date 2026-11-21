@@ -28,3 +28,4 @@ export type Situacao = SituacaoUnidade['situacao'];
 export type Plataforma = Esquemas['Plataforma'];
 export type Execucao = Esquemas['Execucao'];
 export type ContaComSenha = Esquemas['ContaComSenha'];
+export type SugestaoCurso = Esquemas['SugestaoCurso'];

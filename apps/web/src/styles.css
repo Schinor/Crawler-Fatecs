@@ -628,6 +628,12 @@ main h2:focus:not(:focus-visible) {
   font-weight: 600;
 }
 
+.colunas-pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
 .lista-cursos {
   list-style: none;
   padding: 0;

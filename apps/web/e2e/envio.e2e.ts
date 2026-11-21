@@ -145,3 +145,29 @@ test('admin cria uma conta e a pessoa troca a senha temporária no primeiro aces
   await expect(page.getByLabel('Unidade')).toHaveValue('marilia');
   await expect(menu.getByRole('link', { name: 'Usuários' })).toHaveCount(0);
 });
+
+test('admin cadastra o curso sugerido pela coleta e ele aparece no site', async ({ page }) => {
+  await page.goto('/entrar');
+  await entrar(page, 'admin@e2e.invalid');
+  await expect(page).toHaveURL(/\/$/);
+  const menu = page.getByRole('navigation', { name: 'Principal' });
+  await menu.getByRole('link', { name: 'Cadastro' }).click();
+  const sugestoes = page.getByRole('region', { name: 'Encontrados no site e não cadastrados' });
+  await expect(sugestoes).toContainText('Gestão da Produção Industrial');
+  await semViolacoesDeAcessibilidade(page);
+
+  await sugestoes.getByRole('button', { name: /^Cadastrar/ }).click();
+  const formulario = page.getByRole('region', { name: /Novo curso em Fatec Marília/ });
+  await expect(formulario.getByRole('textbox', { name: 'Nome' })).toHaveValue(
+    'Gestão da Produção Industrial',
+  );
+  await formulario.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.locator('app-root > [role=status]')).toContainText('entra na próxima coleta');
+  await expect(sugestoes).toHaveCount(0);
+  await semViolacoesDeAcessibilidade(page);
+
+  // Público: o curso novo aparece na lista da unidade
+  await page.getByRole('button', { name: /^Sair da conta/ }).click();
+  await page.goto('/unidades');
+  await expect(page.getByRole('link', { name: 'Gestão da Produção Industrial' })).toBeVisible();
+});

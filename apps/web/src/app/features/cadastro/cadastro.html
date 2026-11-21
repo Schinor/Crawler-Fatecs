@@ -1,0 +1,185 @@
+<div class="titulo-pagina">
+  <h1>Cadastro de unidades e cursos</h1>
+  <p class="introducao">
+    O crawler visita o que está cadastrado aqui. Desativar tira da coleta e do site, mas mantém o
+    histórico.
+  </p>
+</div>
+
+@if (erro(); as mensagem) {
+  <p class="erro" role="alert">{{ mensagem }}</p>
+}
+
+@if (sugestoes.value().length) {
+  <section class="cartao aviso" aria-labelledby="sugestoes-titulo">
+    <h2 id="sugestoes-titulo">Encontrados no site e não cadastrados</h2>
+    <p class="pequeno">
+      O menu de cursos destes sites lista cursos que ainda não estão aqui. Cadastre para coletar, ou
+      ignore se não for um curso.
+    </p>
+    <ul class="lista-situacao">
+      @for (s of sugestoes.value(); track s.id) {
+        <li>
+          <span>
+            <strong>{{ s.nome }}</strong>
+            <span class="bloco discreto">
+              {{ nomes().get(s.unidade_slug) ?? s.unidade_slug }} ·
+              <a [href]="s.url" target="_blank" rel="noopener noreferrer"
+                >ver a página<span class="visualmente-oculto">
+                  de {{ s.nome }} (abre em nova aba)</span
+                ></a
+              >
+            </span>
+          </span>
+          <span class="acoes">
+            <button type="button" class="botao-secundario" (click)="cadastrarSugestao(s)">
+              Cadastrar<span class="visualmente-oculto"> {{ s.nome }}</span>
+            </button>
+            <button type="button" class="botao-secundario" (click)="ignorar(s)">
+              Ignorar<span class="visualmente-oculto"> {{ s.nome }}</span>
+            </button>
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<div class="colunas">
+  <div class="coluna-larga colunas-pilha">
+    @if (unidades.error()) {
+      <p class="erro" role="alert">Não foi possível carregar o cadastro.</p>
+    } @else if (unidades.status() === 'loading') {
+      <p>Carregando…</p>
+    }
+    @for (u of unidades.value(); track u.slug) {
+      <section class="cartao" [attr.aria-labelledby]="'cad-' + u.slug">
+        <div class="cartao-cabeca">
+          <div>
+            <h2 [id]="'cad-' + u.slug">{{ u.nome }}</h2>
+            <span class="bloco discreto">
+              {{ u.cidade }} · {{ rotuloPlataforma(u.plataforma) }} ·
+              <a [href]="u.site_url" target="_blank" rel="noopener noreferrer"
+                >{{ u.site_url }}<span class="visualmente-oculto"> (abre em nova aba)</span></a
+              >
+            </span>
+          </div>
+          <span class="acoes">
+            <span [class]="'selo ' + (u.ativa ? 'selo-ok' : '')">{{
+              u.ativa ? 'Ativa' : 'Inativa'
+            }}</span>
+            <button type="button" class="botao-secundario" (click)="editarUnidade(u)">
+              Editar<span class="visualmente-oculto"> {{ u.nome }}</span>
+            </button>
+            <button type="button" class="botao-secundario" (click)="alternarUnidade(u)">
+              {{ u.ativa ? 'Desativar' : 'Reativar'
+              }}<span class="visualmente-oculto"> {{ u.nome }}</span>
+            </button>
+          </span>
+        </div>
+        <div class="tabela-rolavel">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Curso</th>
+                <th scope="col">Situação</th>
+                <th scope="col"><span class="visualmente-oculto">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of u.cursos; track c.slug) {
+                <tr>
+                  <td>
+                    <strong>{{ c.nome }}</strong>
+                    <a
+                      class="bloco pequeno"
+                      [href]="c.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ c.url }}<span class="visualmente-oculto"> (abre em nova aba)</span></a
+                    >
+                  </td>
+                  <td>
+                    <span [class]="'selo ' + (c.ativo ? 'selo-ok' : '')">{{
+                      c.ativo ? 'Coletado' : 'Fora da coleta'
+                    }}</span>
+                  </td>
+                  <td>
+                    <span class="acoes">
+                      <button type="button" class="botao-secundario" (click)="editarCurso(u, c)">
+                        Editar<span class="visualmente-oculto"> {{ c.nome }}</span>
+                      </button>
+                      <button type="button" class="botao-secundario" (click)="alternarCurso(u, c)">
+                        {{ c.ativo ? 'Desativar' : 'Reativar'
+                        }}<span class="visualmente-oculto"> {{ c.nome }}</span>
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3">Nenhum curso: a coleta procura os cursos no site e os sugere.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <button type="button" class="botao-secundario" (click)="novoCurso(u)">
+            Adicionar curso<span class="visualmente-oculto"> em {{ u.nome }}</span>
+          </button>
+        </p>
+      </section>
+    }
+  </div>
+
+  <section class="cartao coluna-estreita" aria-labelledby="form-cadastro-titulo">
+    <h2 id="form-cadastro-titulo">{{ titulo() }}</h2>
+    <form class="formulario" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      @if (modo().tipo === 'unidade-nova') {
+        <label>
+          Identificador <span class="discreto">(curto, sem acento: ex.: garca)</span>
+          <input type="text" formControlName="slug" autocomplete="off" required />
+        </label>
+      }
+      <label>
+        Nome
+        <input #campoNome type="text" formControlName="nome" autocomplete="off" required />
+      </label>
+      @if (modo().tipo === 'unidade-nova' || modo().tipo === 'unidade') {
+        <label>
+          Cidade
+          <input type="text" formControlName="cidade" autocomplete="off" required />
+        </label>
+        <label>
+          Site da unidade
+          <input type="url" formControlName="url" placeholder="https://" required />
+        </label>
+        <label>
+          Plataforma do site
+          <select formControlName="plataforma">
+            @for (p of plataformas; track p) {
+              <option [value]="p">{{ rotuloPlataforma(p) }}</option>
+            }
+          </select>
+        </label>
+      } @else {
+        <label>
+          Página do curso <span class="discreto">(no site da unidade)</span>
+          <input type="url" formControlName="url" placeholder="https://" required />
+        </label>
+      }
+      @if (tentou() && problema(); as mensagem) {
+        <p class="erro" role="alert">{{ mensagem }}</p>
+      }
+      <p class="acoes">
+        <button type="submit" [disabled]="enviando()">
+          {{ enviando() ? 'Salvando…' : 'Salvar' }}
+        </button>
+        @if (modo().tipo !== 'unidade-nova') {
+          <button type="button" class="botao-secundario" (click)="novaUnidade()">Cancelar</button>
+        }
+      </p>
+    </form>
+  </section>
+</div>
