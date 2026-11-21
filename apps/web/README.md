@@ -29,6 +29,8 @@ serve o build (`dist/web/browser`) e repassa `/api/` para o uvicorn.
 | `/unidades/:unidade/cursos/:curso` | Detalhe do documento: texto extraído com busca, metadados da coleta e histórico numerado (`?versao=<sha>` escolhe o documento) | `GET /ppcs`, `/texto`, `/unidades/situacao` |
 | `/unidades/:unidade/cursos/:curso/comparar?de=&para=` | Comparação entre duas versões do curso | `GET /ppcs/{u}/{c}/comparar` |
 | `/entrar` | Login de coordenadores e administradores | `POST /auth/login` |
+| `/conta/senha` | Trocar a própria senha (obrigatório com senha temporária) | `POST /auth/senha` |
+| `/admin/usuarios` | Contas: criar (com senha temporária), editar, desativar e redefinir senha; só admin do polo | `GET/POST /usuarios`, `PATCH /usuarios/{id}`, `POST /usuarios/{id}/senha` |
 | `/enviar` | Upload manual; exige login e devolve à página depois dele | `POST /ppcs` |
 
 - **Banner de avisos:** aparece no início e na página do curso. O link "enviar o arquivo" abre o

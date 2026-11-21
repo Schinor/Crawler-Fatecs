@@ -17,7 +17,7 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | Fase 2 (banco, storage, API) | Pronta: crawler no Postgres + Garage (`--sink banco`), consulta, download, busca, comparação, login, upload e e-mail de nova versão |
 | Fase 3 (telas) | Em andamento: telas do mockup (Painel, Buscar PPCs, Detalhe do documento, Unidades e coletas), comparação, upload e login; acessibilidade (W6) e testes de ponta a ponta (W7) no CI |
 | Segurança | Pentest da rodada 1 corrigido; rotas novas revisadas (`docs/seguranca.md`); pendências de deploy listadas lá |
-| Testes | 203 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 66 no Angular e 12 de ponta a ponta |
+| Testes | 211 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 76 no Angular e 13 de ponta a ponta |
 
 ### Backlog da API e do front-end
 
@@ -32,7 +32,8 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | A7 / W5 | Relatórios de oferta (JSON, CSV, PDF) e tela | ⛔ **Bloqueado:** faltam eixo, situação do curso e o significado de "período" |
 | W2 | Tipos gerados do OpenAPI, conferidos no CI | ✅ |
 | W5 | Admin › Coletas | ✅ |
-| W5 | Admin › Cadastro de unidades, cursos e usuários | ⏳ A fazer. Hoje contas só por `make usuario` |
+| W5 | Admin › Cadastro de usuários | ✅ Tela "Usuários" com senha temporária (22/11) |
+| W5 | Cadastro de unidades e cursos pela tela | ⏸ A decidir: hoje o seed é a fonte de verdade do crawler (ver "Cadastro de usuários") |
 | W6 | Auditoria de acessibilidade (axe, teclado, leitor de tela) | ✅ Falta conferir com um leitor de tela de verdade (NVDA ou VoiceOver) |
 | W7 | Testes de ponta a ponta com Playwright no CI | ✅ |
 
@@ -60,9 +61,17 @@ A última coleta real é de 07/11/2026, feita pelo `scripts/coleta-semanal.sh` e
 
 Próxima implementação, nesta ordem (nada disso depende da parceira):
 
-1. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
-3. **Rodada 2 do pentest**, cobrindo login, `/busca`, `/comparar` e `/coletas`;
-4. Visualizador de PDF (W4) e anexos (A4).
+1. **Rodada 2 do pentest**, cobrindo login, troca de senha, `/usuarios`, `/busca`, `/comparar`,
+   `/coletas` e `/coletas/execucoes`;
+2. **Docker do sistema inteiro** (pedido do Marcio em 22/11, para depois do pentest): imagens da
+   API (com `uv`, sem dependências de desenvolvimento, usuário sem privilégios e
+   `--no-server-header`), do site (build do Angular servido por nginx, que também é o proxy
+   reverso: `/api`, limite por IP mais rígido em `/auth/login` e no upload, HTTPS com HSTS e `/docs`
+   fechado, fechando A-4, A-5 e A-6) e do crawler (worker do "Coletar agora" e coleta semanal
+   agendada); um passo de migrations antes da API; um compose de produção separado do de
+   desenvolvimento, com rede interna e só o nginx exposto; e o CI construindo as imagens. Banco e
+   storage configuráveis pelo `.env`, para servir tanto à nuvem (D8) quanto a uma máquina da Fatec;
+3. Visualizador de PDF (W4) e anexos (A4).
 
 Fora do código:
 
@@ -313,6 +322,28 @@ O que o mockup pede e a API ainda não tem:
 - Validado num Postgres com os dados reais (busca, filtros, numeração e situação) e no Chrome a
   1280 e 375 px, no tema claro e no alto contraste.
 
+### Cadastro de usuários (W5, 22/11/2026)
+
+- **Tela "Usuários"** (só admin do polo, no menu): lista as contas com perfil, unidade e situação
+  (ativa, desativada, bloqueada, senha temporária); cria, edita nome, perfil e unidade, desativa,
+  reativa e redefine a senha;
+- **Senha temporária:** a API gera 16 caracteres aleatórios ao criar ou redefinir, devolve só nessa
+  resposta (`Cache-Control: no-store`) e a tela mostra uma vez, com botão de copiar e o lembrete de
+  entregar pessoalmente. Até a pessoa trocá-la (`/conta/senha`), a API recusa envio e
+  administração, e a tela leva direto à troca depois do login;
+- **Troca de senha** pela própria pessoa (link no nome, no topo): senha atual errada conta como
+  tentativa de login (5 seguidas bloqueiam por 15 min);
+- **Proteções:** ninguém desativa nem rebaixa a própria conta, e o sistema nunca fica sem um admin
+  do polo ativo; desativar ou redefinir encerra as sessões da conta;
+- **`make usuario`** continua para o primeiro admin, antes de existir alguém para usar a tela;
+- **Defeito achado pelos testes de ponta a ponta:** o interceptor não mandava o token para nenhuma
+  rota `/auth/`, então a troca de senha voltava "sessão expirada". Agora só login, refresh e logout
+  ficam sem token;
+- **Unidades e cursos** continuam no seed (`apps/crawler/seeds/unidades.yaml`), que o crawler usa
+  para saber o que visitar e que o banco espelha a cada rodada. Um cadastro pela tela precisaria
+  inverter isso (o banco virar a fonte e o crawler ler dele): decisão para o grupo;
+- Migration 0006 (`usuario.trocar_senha`).
+
 ### Coletar agora e registro de execuções (21/11/2026)
 
 - **Fila no banco:** o botão "Coletar agora" (uma unidade) ou "Coletar todas agora" grava um pedido
@@ -392,6 +423,7 @@ O que o mockup pede e a API ainda não tem:
 | 19 | `feat/telas-mockup` | Telas do mockup: Painel, Buscar PPCs, Detalhe do documento e Unidades e coletas; barra de acessibilidade (21/11/2026) |
 | 20 | `feat/coletar-agora` | "Coletar agora" pelo site, worker do crawler e registro de execuções (21/11/2026) |
 | 21 | `fix/marilia-dsm-e-favicon` | DSM de Marília no seed, aviso de curso fora do seed e ícone próprio na aba (21/11/2026) |
+| 22 | `feat/cadastro-usuarios` | Cadastro de usuários pela tela com senha temporária e troca de senha (W5) (22/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.

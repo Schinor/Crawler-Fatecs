@@ -81,6 +81,12 @@ Documentação interativa em `http://localhost:8000/docs` (OpenAPI). Resumo:
   a unidade não existe. `GET /coletas/execucoes?limite=` lista as rodadas, da mais recente.
 - `GET /unidades/situacao` traz `coleta_atual` (`pendente`, `em_andamento` ou nulo) por unidade,
   sem dizer quem pediu.
+- `GET /usuarios`, `POST /usuarios` (`email`, `nome`, `perfil`, `unidade`), `PATCH /usuarios/{id}`
+  (`nome`, `perfil`, `unidade`, `ativo`) e `POST /usuarios/{id}/senha`, só `admin_polo`. Criar e
+  redefinir devolvem `{usuario, senha_temporaria}`; a senha só aparece nessa resposta.
+  `Usuario` traz `trocar_senha` e `bloqueado`.
+- `POST /auth/senha` (`senha_atual`, `senha_nova` de 12 a 128) troca a própria senha: 204, 400 se
+  a atual não confere, 422 se a nova é curta ou igual.
 - `GET /coletas` (só `admin_polo`) devolve a lista de `Coleta` da rodada mais recente de cada
   curso; `curso_slug` é `-` quando a falha foi na página inicial da unidade.
 - `POST /auth/login` recebe `email` e `senha` e devolve `access_token` (JWT de 15 min),

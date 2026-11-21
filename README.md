@@ -81,7 +81,7 @@ Comandos do `Makefile`:
 | `make infra-up` / `make infra-down` | Sobe / derruba Postgres, Garage e Mailpit; o `infra-up` também cria a chave e o bucket `ppcs` |
 | `make migrate` | Aplica as migrations no banco do `.env` (depois do `make infra-up`) |
 | `make migration M="..."` | Gera uma migration a partir das tabelas de `packages/core/db` |
-| `make usuario E=... N="..." P=admin_polo` | Cria uma conta de acesso (`U=pompeia` para coordenador). A senha é pedida no terminal |
+| `make usuario E=... N="..." P=admin_polo` | Cria o primeiro admin (`U=pompeia` para coordenador). A senha é pedida no terminal. As demais contas, pela tela "Usuários" |
 | `make atender` | Worker dos pedidos de "Coletar agora" feitos pelo site (uma rodada de cada vez) |
 | `make crawl U=pompeia` | Coleta uma unidade |
 | `make agendar` / `make desagendar` | Agenda (ou remove) a coleta semanal nesta máquina: domingo às 03h |
