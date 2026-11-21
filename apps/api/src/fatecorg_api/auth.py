@@ -83,6 +83,11 @@ def ler_acesso(settings: ApiSettings, token: str) -> Acesso | None:
         return None
 
 
+def senha_temporaria() -> str:
+    """16 caracteres aleatórios (letras, números, - e _), trocados no 1º acesso."""
+    return secrets.token_urlsafe(12)
+
+
 def novo_refresh() -> str:
     return secrets.token_urlsafe(32)
 

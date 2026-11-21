@@ -27,6 +27,7 @@ from fatecorg_core.repositories.execucoes import ColetaJaPedida, ExecucaoRepo, r
 from fatecorg_core.repositories.usuarios import (
     EmailJaCadastrado,
     SessaoLoginRepo,
+    UltimoAdmin,
     UnidadeObrigatoria,
     UsuarioRepo,
 )
@@ -598,6 +599,7 @@ __all__ = [
     "SEM_CURSO",
     "SessaoLoginRepo",
     "UnidadeDesconhecida",
+    "UltimoAdmin",
     "UnidadeObrigatoria",
     "UsuarioRepo",
     "VersaoNotificavel",

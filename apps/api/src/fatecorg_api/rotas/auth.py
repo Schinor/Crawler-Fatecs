@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from fatecorg_api.auth import (
+    SENHA_MINIMA,
     emitir_acesso,
     gastar_tempo_de_verificacao,
     gerar_hash,
@@ -22,7 +23,7 @@ from fatecorg_api.auth import (
     sha256_do_refresh,
 )
 from fatecorg_api.config import ApiSettings
-from fatecorg_api.deps import EngineDep, SettingsDep, exigir_login_ligado
+from fatecorg_api.deps import EngineDep, SettingsDep, UsuarioAtualDep, exigir_login_ligado
 from fatecorg_core.db import sessao
 from fatecorg_core.domain import Usuario
 from fatecorg_core.repositories import SessaoLoginRepo, UsuarioRepo
@@ -38,6 +39,11 @@ class Login(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     # Limite do lado do servidor: senha enorme é custo de CPU no Argon2
     senha: str = Field(min_length=1, max_length=128)
+
+
+class TrocaDeSenha(BaseModel):
+    senha_atual: str = Field(min_length=1, max_length=128)
+    senha_nova: str = Field(min_length=SENHA_MINIMA, max_length=128)
 
 
 class SessaoAberta(BaseModel):
@@ -160,3 +166,36 @@ def sair(
         with sessao(engine) as s:
             SessaoLoginRepo(s).encerrar(sha256_do_refresh(cookie))
     _apagar_cookie(response, settings)
+
+
+@router.post(
+    "/senha", status_code=status.HTTP_204_NO_CONTENT, responses={400: {}, 401: {}, 503: {}}
+)
+def trocar_senha(dados: TrocaDeSenha, usuario: UsuarioAtualDep, engine: EngineDep) -> None:
+    """A própria pessoa troca a senha (obrigatório depois de uma senha temporária).
+
+    Senha atual errada conta como tentativa de login: na quinta, a conta é bloqueada.
+    """
+    if dados.senha_nova == dados.senha_atual:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "a senha nova precisa ser diferente da atual"
+        )
+    agora = datetime.now(UTC)
+    with sessao(engine) as s:
+        repo = UsuarioRepo(s)
+        conta = repo.por_id(usuario.id)
+        senha_hash = repo.hash_da_senha(usuario.id)
+        if conta is None or conta.bloqueado or senha_hash is None:
+            gastar_tempo_de_verificacao(dados.senha_atual)
+            certa = False
+        else:
+            certa = senha_confere(senha_hash, dados.senha_atual)
+            if certa:
+                repo.trocar_senha(usuario.id, gerar_hash(dados.senha_nova))
+            else:
+                repo.registrar_falha(usuario.id, agora)
+    if not certa:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "a senha atual não confere (depois de 5 tentativas a conta fica bloqueada por 15 min)",
+        )

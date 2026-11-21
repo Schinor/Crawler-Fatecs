@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from fatecorg_core.db import SessaoLoginDB, UnidadeDB, UsuarioDB
@@ -21,6 +21,10 @@ class EmailJaCadastrado(ValueError):
 
 class UnidadeObrigatoria(ValueError):
     pass
+
+
+class UltimoAdmin(ValueError):
+    """A mudança deixaria o sistema sem nenhum admin do polo ativo."""
 
 
 def normalizar_email(email: str) -> str:
@@ -47,6 +51,8 @@ def _para_usuario(u: UsuarioDB) -> Usuario:
         perfil=u.perfil,
         unidade_slug=u.unidade.slug if u.unidade else None,
         ativo=u.ativo,
+        trocar_senha=u.trocar_senha,
+        bloqueado=u.bloqueado_ate is not None and _utc(u.bloqueado_ate) > datetime.now(UTC),
     )
 
 
@@ -69,6 +75,8 @@ class UsuarioRepo:
         senha_hash: str,
         perfil: Perfil,
         unidade_slug: str | None = None,
+        *,
+        trocar_senha: bool = False,
     ) -> Usuario:
         if self._por_email(email) is not None:
             raise EmailJaCadastrado(email)
@@ -87,10 +95,82 @@ class UsuarioRepo:
             unidade=unidade,
             ativo=True,
             falhas_login=0,
+            trocar_senha=trocar_senha,
         )
         self.s.add(db)
         self.s.flush()
         return _para_usuario(db)
+
+    def _unidade(self, slug: str | None) -> UnidadeDB | None:
+        if not slug:
+            return None
+        unidade = self.s.scalar(select(UnidadeDB).where(UnidadeDB.slug == slug))
+        if unidade is None:
+            raise LookupError(f"unidade '{slug}' não está no banco")
+        return unidade
+
+    def listar(self) -> list[Usuario]:
+        q = select(UsuarioDB).options(joinedload(UsuarioDB.unidade)).order_by(UsuarioDB.nome)
+        return [_para_usuario(u) for u in self.s.scalars(q)]
+
+    def _admins_ativos(self) -> int:
+        q = select(func.count()).where(
+            UsuarioDB.perfil == Perfil.ADMIN_POLO, UsuarioDB.ativo.is_(True)
+        )
+        return self.s.scalar(q) or 0
+
+    def atualizar(
+        self,
+        usuario_id: int,
+        *,
+        nome: str | None = None,
+        perfil: Perfil | None = None,
+        unidade_slug: str | None = None,
+        mudar_unidade: bool = False,
+        ativo: bool | None = None,
+    ) -> Usuario | None:
+        """Muda só o que veio. Recusa coordenador sem unidade e o fim do último admin ativo."""
+        db = self.s.get(UsuarioDB, usuario_id, options=[joinedload(UsuarioDB.unidade)])
+        if db is None:
+            return None
+        era_admin_ativo = db.perfil is Perfil.ADMIN_POLO and db.ativo
+        if nome is not None:
+            db.nome = nome
+        if perfil is not None:
+            db.perfil = perfil
+        if mudar_unidade:
+            db.unidade = self._unidade(unidade_slug)
+        if ativo is not None:
+            db.ativo = ativo
+            if not ativo:
+                SessaoLoginRepo(self.s).encerrar_todas(db.id)
+        if db.perfil is Perfil.COORDENADOR and db.unidade is None:
+            raise UnidadeObrigatoria("coordenador precisa de uma unidade")
+        self.s.flush()
+        if era_admin_ativo and self._admins_ativos() == 0:
+            raise UltimoAdmin("o sistema ficaria sem administrador do polo ativo")
+        return _para_usuario(db)
+
+    def definir_senha_temporaria(self, usuario_id: int, senha_hash: str) -> Usuario | None:
+        """Senha nova que a pessoa troca no próximo acesso; desbloqueia e encerra as sessões."""
+        db = self.s.get(UsuarioDB, usuario_id, options=[joinedload(UsuarioDB.unidade)])
+        if db is None:
+            return None
+        db.senha_hash, db.trocar_senha = senha_hash, True
+        db.falhas_login, db.bloqueado_ate = 0, None
+        SessaoLoginRepo(self.s).encerrar_todas(db.id)
+        self.s.flush()
+        return _para_usuario(db)
+
+    def hash_da_senha(self, usuario_id: int) -> str | None:
+        return self.s.scalar(select(UsuarioDB.senha_hash).where(UsuarioDB.id == usuario_id))
+
+    def trocar_senha(self, usuario_id: int, senha_hash: str) -> None:
+        """A própria pessoa trocou a senha: deixa de ser temporária."""
+        db = self.s.get_one(UsuarioDB, usuario_id)
+        db.senha_hash, db.trocar_senha = senha_hash, False
+        db.falhas_login, db.bloqueado_ate = 0, None
+        self.s.flush()
 
     def por_id(self, usuario_id: int) -> Usuario | None:
         db = self.s.get(UsuarioDB, usuario_id, options=[joinedload(UsuarioDB.unidade)])

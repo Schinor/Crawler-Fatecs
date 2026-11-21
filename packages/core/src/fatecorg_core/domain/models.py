@@ -103,6 +103,9 @@ class Usuario(BaseModel):
     perfil: Perfil
     unidade_slug: str | None = None
     ativo: bool = True
+    # Senha temporária (criada ou redefinida pelo admin): precisa ser trocada no primeiro acesso
+    trocar_senha: bool = False
+    bloqueado: bool = False  # senhas erradas demais: espera 15 min ou o admin redefine
 
 
 class OrigemExecucao(StrEnum):

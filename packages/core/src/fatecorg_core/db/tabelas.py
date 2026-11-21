@@ -159,6 +159,7 @@ class UsuarioDB(Base):
     unidade_id: Mapped[int | None] = mapped_column(ForeignKey("unidade.id", ondelete="SET NULL"))
     ativo: Mapped[bool] = mapped_column(default=True)
     falhas_login: Mapped[int] = mapped_column(default=0)
+    trocar_senha: Mapped[bool] = mapped_column(default=False, server_default=false())
     bloqueado_ate: Mapped[datetime | None] = mapped_column(Momento)
     criado_em: Mapped[datetime] = mapped_column(Momento, server_default=func.now())
 

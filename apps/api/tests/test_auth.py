@@ -42,7 +42,7 @@ def test_login_devolve_token_e_cookie_protegido(fazer_cliente, criar_usuario):
     assert resp.status_code == 200, resp.text
     corpo = resp.json()
     assert corpo["usuario"]["perfil"] == "admin_polo"
-    assert "senha" not in resp.text and "hash" not in resp.text
+    assert "senha_hash" not in resp.text and "argon2" not in resp.text
     cookie = resp.headers["set-cookie"].lower()
     for atributo in ("httponly", "secure", "samesite=strict", "path=/auth"):
         assert atributo in cookie

@@ -68,15 +68,27 @@ def usuario_atual(
     return usuario
 
 
+TROCAR_SENHA = "troque a senha temporária antes de continuar"
+
+
 def usuario_que_envia(usuario: Annotated[Usuario, Depends(usuario_atual)]) -> Usuario:
+    if usuario.trocar_senha:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, TROCAR_SENHA)
     if usuario.perfil not in PERFIS_DE_ENVIO:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "sua conta não pode enviar documentos")
     return usuario
 
 
-def exigir_admin(usuario: Annotated[Usuario, Depends(usuario_atual)]) -> None:
+def exigir_admin(usuario: Annotated[Usuario, Depends(usuario_atual)]) -> Usuario:
     if usuario.perfil is not Perfil.ADMIN_POLO:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "só para o administrador do polo")
+    if usuario.trocar_senha:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, TROCAR_SENHA)
+    return usuario
+
+
+AdminDep = Annotated[Usuario, Depends(exigir_admin)]
+UsuarioAtualDep = Annotated[Usuario, Depends(usuario_atual)]
 
 
 UsuarioQueEnviaDep = Annotated[Usuario, Depends(usuario_que_envia)]
