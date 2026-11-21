@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
 import { Api, mensagemDeErro } from '../../api/api';
 import { Aviso, SituacaoUnidade, Unidade, Versao } from '../../api/tipos';
 import { AvisosBanner } from '../../shared/avisos-banner';
-import { SITUACOES, mudanca, rotuloPlataforma } from '../../shared/formatos';
+import { mudanca, rotuloPlataforma, situacaoExibida } from '../../shared/formatos';
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -34,7 +34,7 @@ export class Painel {
     defaultValue: [],
   });
 
-  protected readonly situacoes = SITUACOES;
+  protected readonly situacaoExibida = situacaoExibida;
   protected readonly mudanca = mudanca;
   protected readonly plataforma = rotuloPlataforma;
 

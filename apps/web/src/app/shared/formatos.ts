@@ -1,6 +1,14 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
-import { OrigemVersao, Plataforma, Situacao, TipoDocumento, Versao } from '../api/tipos';
+import {
+  Execucao,
+  OrigemVersao,
+  Plataforma,
+  Situacao,
+  SituacaoUnidade,
+  TipoDocumento,
+  Versao,
+} from '../api/tipos';
 
 const ROTULOS_TIPO: Record<TipoDocumento, string> = {
   ppc: 'PPC',
@@ -37,6 +45,30 @@ export const SITUACOES: Record<Situacao, { rotulo: string; classe: string }> = {
   atencao: { rotulo: 'Requer atenção', classe: 'selo-atencao' },
   falha: { rotulo: 'Falha', classe: 'selo-falha' },
   sem_coleta: { rotulo: 'Sem coleta', classe: '' },
+};
+
+/** Situação a mostrar: uma coleta pedida ou rodando tem prioridade sobre a última. */
+export function situacaoExibida(s: SituacaoUnidade | undefined): {
+  rotulo: string;
+  classe: string;
+} {
+  if (s?.coleta_atual === 'em_andamento') return { rotulo: 'Em andamento', classe: 'selo-atencao' };
+  if (s?.coleta_atual === 'pendente') return { rotulo: 'Aguardando', classe: 'selo-novo' };
+  return SITUACOES[s?.situacao ?? 'sem_coleta'];
+}
+
+export const SITUACOES_EXECUCAO: Record<Execucao['situacao'], { rotulo: string; classe: string }> =
+  {
+    pendente: { rotulo: 'Aguardando', classe: 'selo-novo' },
+    em_andamento: { rotulo: 'Em andamento', classe: 'selo-atencao' },
+    concluida: { rotulo: 'Concluída', classe: 'selo-ok' },
+    falha: { rotulo: 'Falha', classe: 'selo-falha' },
+  };
+
+export const ORIGENS_EXECUCAO: Record<Execucao['origem'], string> = {
+  agendada: 'coleta agendada',
+  terminal: 'coleta pelo terminal',
+  site: 'pedida pelo site',
 };
 
 /** O que uma versão representa no histórico do seu documento. */

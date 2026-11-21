@@ -26,3 +26,4 @@ export type SituacaoUnidade = Esquemas['SituacaoUnidade'];
 export type SituacaoCurso = Esquemas['SituacaoCurso'];
 export type Situacao = SituacaoUnidade['situacao'];
 export type Plataforma = Esquemas['Plataforma'];
+export type Execucao = Esquemas['Execucao'];

@@ -1,15 +1,39 @@
-<div class="titulo-pagina">
-  <h1>Unidades e coletas</h1>
-  <p class="introducao">
-    Sites monitorados pelo crawler, o resultado da última coleta e os cursos de cada unidade.
-  </p>
+<div class="cabeca-pagina">
+  <div class="titulo-pagina">
+    <h1>Unidades e coletas</h1>
+    <p class="introducao">
+      Sites monitorados pelo crawler, o resultado da última coleta e os cursos de cada unidade.
+    </p>
+  </div>
+  @if (auth.ehAdmin()) {
+    <button
+      type="button"
+      class="botao"
+      [disabled]="pedindo() !== null || coletaAtiva()"
+      (click)="coletar()"
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path
+          d="M15 9a6 6 0 1 1-1.8-4.3M15 3v3.5h-3.5"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      {{ pedindo() === 'todas' ? 'Pedindo…' : 'Coletar todas agora' }}
+    </button>
+  }
 </div>
+@if (erroPedido(); as mensagem) {
+  <p class="erro" role="alert">{{ mensagem }}</p>
+}
 
 <app-avisos-banner [avisos]="avisos.value()" />
 
 @if (erro(); as mensagem) {
   <p class="erro" role="alert">{{ mensagem }}</p>
-} @else if (unidades.isLoading() || situacao.isLoading()) {
+} @else if (unidades.status() === 'loading' || situacao.status() === 'loading') {
   <p>Carregando…</p>
 } @else {
   <section class="cartao" aria-labelledby="unidades-titulo">
@@ -23,6 +47,9 @@
             <th scope="col">Cursos com documentos</th>
             <th scope="col">Última coleta</th>
             <th scope="col">Situação</th>
+            @if (auth.ehAdmin()) {
+              <th scope="col"><span class="visualmente-oculto">Ações</span></th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -41,14 +68,26 @@
                 {{ s?.ultima_coleta ? (s!.ultima_coleta | date: 'dd/MM/yyyy HH:mm') : '—' }}
               </td>
               <td>
-                <span [class]="'selo ' + situacoes[s?.situacao ?? 'sem_coleta'].classe">{{
-                  situacoes[s?.situacao ?? 'sem_coleta'].rotulo
-                }}</span>
+                @let sx = situacaoExibida(s);
+                <span [class]="'selo ' + sx.classe">{{ sx.rotulo }}</span>
               </td>
+              @if (auth.ehAdmin()) {
+                <td>
+                  <button
+                    type="button"
+                    class="botao-secundario"
+                    [disabled]="pedindo() !== null || !!s?.coleta_atual"
+                    (click)="coletar(u)"
+                  >
+                    {{ s?.coleta_atual ? 'Aguarde' : 'Coletar agora'
+                    }}<span class="visualmente-oculto"> da {{ u.nome }}</span>
+                  </button>
+                </td>
+              }
             </tr>
           } @empty {
             <tr>
-              <td colspan="5">Nenhuma unidade cadastrada.</td>
+              <td [attr.colspan]="auth.ehAdmin() ? 6 : 5">Nenhuma unidade cadastrada.</td>
             </tr>
           }
         </tbody>
@@ -101,10 +140,81 @@
   }
 
   @if (auth.ehAdmin()) {
+    <section class="cartao" aria-labelledby="execucoes-titulo">
+      <div class="cartao-cabeca">
+        <div class="titulo-pagina">
+          <h2 id="execucoes-titulo">Registro de execuções</h2>
+          <p class="pequeno discreto">
+            Rodadas agendadas, pelo terminal e pedidas aqui. Os pedidos são atendidos pelo worker do
+            crawler (<code>fatecorg-crawler atender</code>), uma rodada de cada vez.
+          </p>
+        </div>
+        <label class="filtros">
+          Mostrar
+          <select (change)="filtrarExecucoes($event)">
+            <option value="todas" [selected]="filtroExecucao() === 'todas'">Todas</option>
+            <option value="falhas" [selected]="filtroExecucao() === 'falhas'">Só falhas</option>
+            <option value="novas" [selected]="filtroExecucao() === 'novas'">
+              Com versões novas
+            </option>
+          </select>
+        </label>
+      </div>
+      @if (execucoes.error()) {
+        <p class="erro" role="alert">Não foi possível carregar o registro de execuções.</p>
+      } @else if (execucoes.status() === 'loading') {
+        <p>Carregando…</p>
+      } @else {
+        <ol class="lista-situacao execucoes">
+          @for (e of execucoesVisiveis(); track e.id) {
+            @let st = situacoesExecucao[e.situacao];
+            <li>
+              <div>
+                <span class="bloco discreto">{{ e.pedida_em | date: 'dd/MM/yyyy HH:mm' }}</span>
+                <strong
+                  >{{ nomeUnidade(e.unidade_slug) }} · {{ origens[e.origem]
+                  }}{{ e.pedida_por ? ' por ' + e.pedida_por : '' }}</strong
+                >
+                <span class="bloco discreto">
+                  @if (e.situacao === 'pendente') {
+                    Esperando o worker do crawler
+                  } @else if (e.situacao === 'em_andamento') {
+                    Começou às {{ e.iniciada_em | date: 'HH:mm' }}
+                  } @else {
+                    {{ e.cursos_lidos }}
+                    {{ e.cursos_lidos === 1 ? 'curso lido' : 'cursos lidos' }} ·
+                    {{ e.versoes_novas }}
+                    {{ e.versoes_novas === 1 ? 'versão nova' : 'versões novas' }}
+                    @if (e.falhas) {
+                      · {{ e.falhas }}
+                      {{ e.falhas === 1 ? 'página sem resposta' : 'páginas sem resposta' }}
+                    }
+                    @if (duracao(e); as d) {
+                      · {{ d }}
+                    }
+                    @if (e.mensagem) {
+                      · {{ e.mensagem }}
+                    }
+                  }
+                </span>
+              </div>
+              <span [class]="'selo ' + st.classe">{{ st.rotulo }}</span>
+            </li>
+          } @empty {
+            <li>
+              Nenhuma execução registrada{{
+                filtroExecucao() === 'todas' ? '' : ' com esse filtro'
+              }}.
+            </li>
+          }
+        </ol>
+      }
+    </section>
+
     <section class="cartao" aria-labelledby="registro-titulo">
       <div class="cartao-cabeca">
         <div class="titulo-pagina">
-          <h2 id="registro-titulo">Registro da última coleta</h2>
+          <h2 id="registro-titulo">Resultado por curso na última coleta</h2>
           <p class="pequeno discreto">
             Só para o administrador do polo: o resultado de cada curso, com os erros.
           </p>
@@ -120,7 +230,7 @@
       </div>
       @if (coletas.error()) {
         <p class="erro" role="alert">Não foi possível carregar o registro das coletas.</p>
-      } @else if (coletas.isLoading()) {
+      } @else if (coletas.status() === 'loading') {
         <p>Carregando…</p>
       } @else if (registro().length === 0) {
         <p>Nenhuma coleta gravada no banco ainda.</p>

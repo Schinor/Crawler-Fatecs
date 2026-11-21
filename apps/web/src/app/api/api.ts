@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { TipoDocumento, Versao } from './tipos';
+import { Execucao, TipoDocumento, Versao } from './tipos';
 
 /**
  * Endereço da API. No desenvolvimento, o `ng serve` repassa `/api` para o uvicorn
@@ -26,6 +26,11 @@ export class Api {
   /** Caminho da API (`/ppcs`) ou link devolvido por ela (`links.arquivo`) → URL completa. */
   url(caminho: string): string {
     return `${this.base}${caminho}`;
+  }
+
+  /** "Coletar agora" (admin do polo). Sem unidade, todas. Quem coleta é o worker do crawler. */
+  pedirColeta(unidade?: string): Observable<Execucao> {
+    return this.http.post<Execucao>(this.url('/coletas/execucoes'), unidade ? { unidade } : {});
   }
 
   /** Upload manual. O interceptor de autenticação acrescenta o token da sessão. */

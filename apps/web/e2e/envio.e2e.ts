@@ -42,7 +42,9 @@ test('aviso do Drive → login → envio → aviso fechado no histórico', async
   // O admin vê, em Unidades e coletas, o registro com os erros
   const menu = page.getByRole('navigation', { name: 'Principal' });
   await menu.getByRole('link', { name: 'Unidades e coletas' }).click();
-  await expect(page.getByRole('heading', { name: 'Registro da última coleta' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Resultado por curso na última coleta' }),
+  ).toBeVisible();
   await expect(page.getByText('bloqueado pelo robots.txt')).toBeVisible();
   await semViolacoesDeAcessibilidade(page);
 
@@ -58,7 +60,9 @@ test('coordenador envia, mas não vê o registro detalhado das coletas', async (
   await expect(menu.getByRole('link', { name: 'Enviar documento' })).toBeVisible();
   await page.goto('/unidades');
   await expect(page.getByRole('heading', { name: 'Unidades do Polo Regional 08' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Registro da última coleta' })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Resultado por curso na última coleta' }),
+  ).toHaveCount(0);
 });
 
 test('senha errada mostra o erro e não entra', async ({ page }) => {
@@ -68,4 +72,33 @@ test('senha errada mostra o erro e não entra', async ({ page }) => {
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('alert')).toContainText('E-mail ou senha incorretos');
   await expect(page.getByLabel('Senha')).toHaveValue('');
+});
+
+test('admin pede "Coletar agora" e a unidade fica aguardando o worker', async ({ page }) => {
+  await page.goto('/entrar');
+  await entrar(page, 'admin@e2e.invalid');
+  await expect(page).toHaveURL(/\/$/); // o login termina voltando ao painel
+  await page
+    .getByRole('navigation', { name: 'Principal' })
+    .getByRole('link', { name: 'Unidades e coletas' })
+    .click();
+  const linha = page.getByRole('row', { name: /Fatec Shunji Nishimura/ });
+  await linha.getByRole('button', { name: 'Coletar agora da Fatec Shunji Nishimura' }).click();
+  await expect(page.locator('app-root > [role=status]')).toContainText(
+    'Coleta de Fatec Shunji Nishimura pedida',
+  );
+  await expect(linha.getByText('Aguardando')).toBeVisible();
+  await expect(linha.getByRole('button', { name: /Aguarde/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Coletar todas agora' })).toBeDisabled();
+  const registro = page.getByRole('region', { name: 'Registro de execuções' });
+  await expect(registro.getByText(/pedida pelo site por Admin E2E/)).toBeVisible();
+  await expect(registro.getByText('Esperando o worker do crawler')).toBeVisible();
+  await semViolacoesDeAcessibilidade(page);
+  // O visitante também vê que a coleta foi pedida, sem saber por quem
+  await page.getByRole('button', { name: /^Sair da conta/ }).click();
+  await page.goto('/unidades');
+  await expect(
+    page.getByRole('row', { name: /Fatec Shunji Nishimura/ }).getByText('Aguardando'),
+  ).toBeVisible();
+  await expect(page.getByText('Admin E2E')).toHaveCount(0);
 });

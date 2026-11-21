@@ -108,9 +108,8 @@
                 }
               </span>
             </div>
-            <span [class]="'selo ' + situacoes[s.situacao].classe">{{
-              situacoes[s.situacao].rotulo
-            }}</span>
+            @let sx = situacaoExibida(s);
+            <span [class]="'selo ' + sx.classe">{{ sx.rotulo }}</span>
           </li>
         } @empty {
           <li>Nenhuma unidade cadastrada.</li>

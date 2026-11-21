@@ -1,14 +1,28 @@
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { Api, mensagemDeErro } from '../../api/api';
-import { Aviso, Coleta, SituacaoUnidade, StatusColeta, Unidade, Versao } from '../../api/tipos';
+import {
+  Aviso,
+  Coleta,
+  Execucao,
+  SituacaoUnidade,
+  StatusColeta,
+  Unidade,
+  Versao,
+} from '../../api/tipos';
 import { Anuncio } from '../../core/anuncio';
 import { Auth } from '../../core/auth';
 import { AvisosBanner } from '../../shared/avisos-banner';
-import { SITUACOES, rotuloPlataforma } from '../../shared/formatos';
+import {
+  ORIGENS_EXECUCAO,
+  SITUACOES,
+  SITUACOES_EXECUCAO,
+  rotuloPlataforma,
+  situacaoExibida,
+} from '../../shared/formatos';
 
 const ROTULOS: Record<StatusColeta, string> = {
   novo_ppc: 'Documento novo',
@@ -64,6 +78,10 @@ export function porCurso(coletas: readonly Coleta[]): CursoColetado[] {
 }
 
 type Filtro = 'todas' | 'problemas' | 'novas';
+type FiltroExecucao = 'todas' | 'falhas' | 'novas';
+
+/** Enquanto houver coleta pedida ou rodando, a tela se atualiza sozinha. */
+export const INTERVALO_ATUALIZACAO = 5000;
 
 /** Unidades e coletas: a situação pública de cada unidade e, para o admin, o registro detalhado. */
 @Component({
@@ -96,9 +114,87 @@ export class Unidades {
     { defaultValue: [] },
   );
 
+  /** Registro das rodadas: também só para o admin do polo. */
+  protected readonly execucoes = httpResource<Execucao[]>(
+    () => (this.auth.ehAdmin() ? this.api.url('/coletas/execucoes') : undefined),
+    { defaultValue: [] },
+  );
+
   protected readonly situacoes = SITUACOES;
+  protected readonly situacoesExecucao = SITUACOES_EXECUCAO;
+  protected readonly origens = ORIGENS_EXECUCAO;
+  protected readonly situacaoExibida = situacaoExibida;
   protected readonly plataforma = rotuloPlataforma;
   protected readonly filtro = signal<Filtro>('todas');
+  protected readonly filtroExecucao = signal<FiltroExecucao>('todas');
+  protected readonly pedindo = signal<string | null>(null); // slug, ou 'todas'
+  protected readonly erroPedido = signal<string | null>(null);
+
+  protected readonly coletaAtiva = computed(() =>
+    this.situacao.value().some((s) => s.coleta_atual),
+  );
+  protected readonly execucoesVisiveis = computed(() => {
+    const f = this.filtroExecucao();
+    return this.execucoes
+      .value()
+      .filter(
+        (e) => f === 'todas' || (f === 'falhas' ? e.situacao === 'falha' : e.versoes_novas > 0),
+      );
+  });
+
+  constructor() {
+    effect((aoLimpar) => {
+      if (!this.coletaAtiva()) return;
+      const id = setInterval(() => this.recarregar(), INTERVALO_ATUALIZACAO);
+      aoLimpar(() => clearInterval(id));
+    });
+  }
+
+  private recarregar(): void {
+    this.situacao.reload();
+    this.versoes.reload();
+    this.avisos.reload();
+    if (this.auth.ehAdmin()) {
+      this.execucoes.reload();
+      this.coletas.reload();
+    }
+  }
+
+  protected coletar(unidade?: Unidade): void {
+    this.erroPedido.set(null);
+    this.pedindo.set(unidade?.slug ?? 'todas');
+    this.api.pedirColeta(unidade?.slug).subscribe({
+      next: () => {
+        this.pedindo.set(null);
+        this.anuncio.dizer(
+          `Coleta ${unidade ? 'de ' + unidade.nome : 'de todas as unidades'} pedida. ` +
+            'O crawler começa em instantes.',
+        );
+        this.recarregar();
+      },
+      error: (e: unknown) => {
+        this.pedindo.set(null);
+        this.erroPedido.set(mensagemDeErro(e));
+      },
+    });
+  }
+
+  protected nomeUnidade(slug: string | null | undefined): string {
+    if (!slug) return 'Todas as unidades';
+    return this.unidades.value().find((u) => u.slug === slug)?.nome ?? slug;
+  }
+
+  protected duracao(e: Execucao): string | null {
+    if (!e.iniciada_em || !e.terminada_em) return null;
+    const s = Math.round((Date.parse(e.terminada_em) - Date.parse(e.iniciada_em)) / 1000);
+    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  }
+
+  protected filtrarExecucoes(evento: Event): void {
+    this.filtroExecucao.set((evento.target as HTMLSelectElement).value as FiltroExecucao);
+    const n = this.execucoesVisiveis().length;
+    this.anuncio.dizer(`${n} ${n === 1 ? 'execução exibida' : 'execuções exibidas'}`);
+  }
 
   protected readonly erro = computed(() => {
     const e =
