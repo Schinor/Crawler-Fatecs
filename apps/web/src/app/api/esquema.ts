@@ -98,6 +98,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/unidades/situacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Situacao Das Unidades
+         * @description Situação da última coleta de cada unidade e curso, para o painel público.
+         *
+         *     Só a situação (ok, atenção, falha) e a data. Os erros detalhados ficam em `/coletas`, que
+         *     exige login de administrador.
+         */
+        get: operations["situacao_das_unidades_unidades_situacao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ppcs": {
         parameters: {
             query?: never;
@@ -228,7 +251,7 @@ export interface paths {
          * @description Busca no título e no texto extraído dos documentos, em português e sem acento.
          *
          *     Aceita `"frase exata"`, `-excluir` e `termo1 or termo2`. Documentos sem texto (zip, imagem)
-         *     só são achados pelo título.
+         *     só são achados pelo título. Para paginar, peça `limite + 1` e veja se veio a mais.
          */
         get: operations["buscar_busca_get"];
         put?: never;
@@ -445,6 +468,35 @@ export interface components {
             expira_em_segundos: number;
             usuario: components["schemas"]["Usuario"];
         };
+        /** SituacaoCurso */
+        SituacaoCurso: {
+            /** Curso */
+            curso: string;
+            /** Ultima Coleta */
+            ultima_coleta: string | null;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "ok" | "atencao" | "falha" | "sem_coleta";
+        };
+        /**
+         * SituacaoUnidade
+         * @description Resumo público da última coleta: sem mensagens de erro, URLs ou o registro de execuções.
+         */
+        SituacaoUnidade: {
+            /** Unidade */
+            unidade: string;
+            /** Ultima Coleta */
+            ultima_coleta: string | null;
+            /**
+             * Situacao
+             * @enum {string}
+             */
+            situacao: "ok" | "atencao" | "falha" | "sem_coleta";
+            /** Cursos */
+            cursos: components["schemas"]["SituacaoCurso"][];
+        };
         /**
          * StatusColeta
          * @enum {string}
@@ -573,6 +625,10 @@ export interface components {
              * Format: date-time
              */
             coletado_em: string;
+            /** Numero Versao */
+            numero_versao: number | null;
+            /** Vigente */
+            vigente: boolean | null;
             links: components["schemas"]["Links"];
         };
     };
@@ -757,6 +813,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Unidade"][];
+                };
+            };
+        };
+    };
+    situacao_das_unidades_unidades_situacao_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituacaoUnidade"][];
                 };
             };
         };
@@ -1048,8 +1124,15 @@ export interface operations {
             query: {
                 q: string;
                 unidade?: string | null;
+                curso?: string | null;
                 tipo?: components["schemas"]["TipoDocumento"] | null;
+                /** @description Coletado a partir deste dia */
+                desde?: string | null;
+                /** @description Só a versão atual de cada documento */
+                vigentes?: boolean;
+                ordem?: "relevancia" | "recentes" | "unidade";
                 limite?: number;
+                deslocamento?: number;
             };
             header?: never;
             path?: never;

@@ -6,9 +6,9 @@ para que crawler e API não dependam do formato das tabelas.
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
-from sqlalchemy import Select, and_, func, select, update
+from sqlalchemy import Select, and_, func, literal, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload, undefer
 
 from fatecorg_core.busca import OPCOES_HEADLINE, Trecho, buscar_simples, trechos_do_headline
@@ -129,14 +129,37 @@ def _limpar_texto(texto: str | None) -> str | None:
     return texto.replace("\x00", "") if texto else None
 
 
+OrdemBusca = Literal["relevancia", "recentes", "unidade"]
+
+
+def _posicao_no_documento():
+    """Número de cada versão no histórico do seu documento e quantas o documento tem.
+
+    Documento = mesmo curso, tipo e link de origem, como no histórico da tela; upload não tem
+    link, então cada um é um documento próprio. A última versão de um documento é a vigente.
+    """
+    documento = func.coalesce(PPCVersaoDB.arquivo_url, literal("upload:") + PPCVersaoDB.sha256)
+    grupo = (PPCVersaoDB.curso_id, PPCVersaoDB.tipo_documento, documento)
+    return select(
+        PPCVersaoDB.id.label("versao_id"),
+        func.row_number()
+        .over(partition_by=grupo, order_by=(PPCVersaoDB.coletado_em, PPCVersaoDB.id))
+        .label("numero"),
+        func.count().over(partition_by=grupo).label("total"),
+    ).subquery("posicao")
+
+
 class VersaoRepo:
     def __init__(self, s: Session):
         self.s = s
         self.catalogo = CatalogoRepo(s)
 
     def _consulta(self, unidade_slug: str | None = None, curso_slug: str | None = None):
+        """Versões com a posição no documento: cada linha é (versão, número, total)."""
+        self._posicao = posicao = _posicao_no_documento()
         q = (
-            select(PPCVersaoDB)
+            select(PPCVersaoDB, posicao.c.numero, posicao.c.total)
+            .join(posicao, posicao.c.versao_id == PPCVersaoDB.id)
             .join(PPCVersaoDB.curso)
             .join(CursoDB.unidade)
             .options(joinedload(PPCVersaoDB.curso).joinedload(CursoDB.unidade))
@@ -218,49 +241,81 @@ class VersaoRepo:
         consulta: str,
         *,
         unidade_slug: str | None = None,
+        curso_slug: str | None = None,
         tipo: TipoDocumento | None = None,
+        desde: datetime | None = None,
+        so_vigentes: bool = False,
+        ordem: OrdemBusca = "relevancia",
         limite: int = 20,
+        deslocamento: int = 0,
     ) -> list[ResultadoBusca]:
         """Versões cujo título ou texto combinam com a consulta, da mais relevante para a menos.
 
         Aceita a sintaxe de busca na web: "frase exata", -excluir, termo1 or termo2.
         """
-        base = self._consulta(unidade_slug)
+        base = self._consulta(unidade_slug, curso_slug)
         if tipo:
             base = base.where(PPCVersaoDB.tipo_documento == tipo)
+        if desde:
+            base = base.where(PPCVersaoDB.coletado_em >= desde)
+        if so_vigentes:
+            base = base.where(self._posicao.c.numero == self._posicao.c.total)
         if self.s.get_bind().dialect.name == "postgresql":
-            return self._buscar_postgres(base, consulta, limite)
-        return self._buscar_simples(base, consulta, limite)
+            return self._buscar_postgres(base, consulta, ordem, limite, deslocamento)
+        return self._buscar_simples(base, consulta, ordem, limite, deslocamento)
 
     def _buscar_postgres(
-        self, base: Select[Any], consulta: str, limite: int
+        self,
+        base: "Select[PPCVersaoDB, Any, Any]",
+        consulta: str,
+        ordem: OrdemBusca,
+        limite: int,
+        deslocamento: int,
     ) -> list[ResultadoBusca]:
         pergunta = func.websearch_to_tsquery(CONFIG_BUSCA, consulta)
         vetor = vetor_busca()
         relevancia = func.ts_rank_cd(vetor, pergunta).label("relevancia")
         conteudo = func.coalesce(PPCVersaoDB.texto, PPCVersaoDB.titulo_link)
         headline = func.ts_headline(CONFIG_BUSCA, conteudo, pergunta, OPCOES_HEADLINE)
+        criterio = {
+            "relevancia": (relevancia.desc(), PPCVersaoDB.coletado_em.desc()),
+            "recentes": (PPCVersaoDB.coletado_em.desc(), relevancia.desc()),
+            "unidade": (UnidadeDB.nome, CursoDB.nome, PPCVersaoDB.coletado_em.desc()),
+        }[ordem]
         q = (
             base.add_columns(relevancia, headline.label("headline"))
             .where(vetor.op("@@")(pergunta))
-            .order_by(relevancia.desc(), PPCVersaoDB.coletado_em.desc())
+            .order_by(*criterio, PPCVersaoDB.id.desc())
+            .offset(deslocamento)
             .limit(limite)
         )
         return [
-            ResultadoBusca(_para_ppc(v), trechos_do_headline(h or ""), float(r))
-            for v, r, h in self.s.execute(q)
+            ResultadoBusca(_para_ppc(v, n, t), trechos_do_headline(h or ""), float(r))
+            for v, n, t, r, h in self.s.execute(q)
         ]
 
     def _buscar_simples(
-        self, base: Select[Any], consulta: str, limite: int
+        self,
+        base: "Select[PPCVersaoDB, Any, Any]",
+        consulta: str,
+        ordem: OrdemBusca,
+        limite: int,
+        deslocamento: int,
     ) -> list[ResultadoBusca]:
         resultados = []
-        for v in self.s.scalars(base.options(undefer(PPCVersaoDB.texto))):
+        for v, n, t in self.s.execute(base.options(undefer(PPCVersaoDB.texto))):
             achado = buscar_simples(f"{v.titulo_link}\n\n{v.texto or ''}", consulta)
             if achado:
-                resultados.append(ResultadoBusca(_para_ppc(v), achado[1], achado[0]))
-        resultados.sort(key=lambda r: (r.relevancia, r.ppc.coletado_em), reverse=True)
-        return resultados[:limite]
+                resultados.append(ResultadoBusca(_para_ppc(v, n, t), achado[1], achado[0]))
+        if ordem == "unidade":
+            unidades = {u.slug: u.nome for u in CatalogoRepo(self.s).listar()}
+            resultados.sort(key=lambda r: r.ppc.coletado_em, reverse=True)
+            resultados.sort(key=lambda r: (unidades.get(r.ppc.unidade_slug, ""), r.ppc.curso_nome))
+        elif ordem == "recentes":
+            resultados.sort(key=lambda r: (r.ppc.coletado_em, r.relevancia), reverse=True)
+        else:
+            resultados.sort(key=lambda r: (r.relevancia, r.ppc.coletado_em), reverse=True)
+        return resultados[deslocamento : deslocamento + limite]
 
     def listar(
         self,
@@ -274,12 +329,12 @@ class VersaoRepo:
             PPCVersaoDB.coletado_em.desc(), PPCVersaoDB.id.desc()
         )
         q = q.offset(deslocamento).limit(limite)
-        return [_para_ppc(v) for v in self.s.scalars(q)]
+        return [_para_ppc(v, n, t) for v, n, t in self.s.execute(q)]
 
     def buscar(self, unidade_slug: str, curso_slug: str, sha256: str) -> PPCEncontrado | None:
         q = self._consulta(unidade_slug, curso_slug).where(PPCVersaoDB.sha256 == sha256)
-        v = self.s.scalar(q)
-        return _para_ppc(v) if v else None
+        linha = self.s.execute(q).first()
+        return _para_ppc(*linha) if linha else None
 
 
 @dataclass
@@ -485,9 +540,11 @@ class AvisoRepo:
         return resolvidos
 
 
-def _para_ppc(v: PPCVersaoDB) -> PPCEncontrado:
+def _para_ppc(v: PPCVersaoDB, numero: int | None = None, total: int | None = None) -> PPCEncontrado:
     return PPCEncontrado.model_validate(
         {
+            "numero_versao": numero,
+            "vigente": None if numero is None else numero == total,
             "unidade_slug": v.curso.unidade.slug,
             "curso_slug": v.curso.slug,
             "curso_nome": v.curso.nome,
@@ -534,6 +591,7 @@ __all__ = [
     "ColetaRepo",
     "EmailJaCadastrado",
     "NotificacaoRepo",
+    "OrdemBusca",
     "SEM_CURSO",
     "SessaoLoginRepo",
     "UnidadeDesconhecida",

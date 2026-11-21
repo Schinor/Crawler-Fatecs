@@ -210,6 +210,32 @@
         }
       }
     },
+    "/unidades/situacao": {
+      "get": {
+        "tags": [
+          "catálogo"
+        ],
+        "summary": "Situacao Das Unidades",
+        "description": "Situação da última coleta de cada unidade e curso, para o painel público.\n\nSó a situação (ok, atenção, falha) e a data. Os erros detalhados ficam em `/coletas`, que\nexige login de administrador.",
+        "operationId": "situacao_das_unidades_unidades_situacao_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SituacaoUnidade"
+                  },
+                  "type": "array",
+                  "title": "Response Situacao Das Unidades Unidades Situacao Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ppcs": {
       "get": {
         "tags": [
@@ -709,7 +735,7 @@
           "busca"
         ],
         "summary": "Buscar",
-        "description": "Busca no título e no texto extraído dos documentos, em português e sem acento.\n\nAceita `\"frase exata\"`, `-excluir` e `termo1 or termo2`. Documentos sem texto (zip, imagem)\nsó são achados pelo título.",
+        "description": "Busca no título e no texto extraído dos documentos, em português e sem acento.\n\nAceita `\"frase exata\"`, `-excluir` e `termo1 or termo2`. Documentos sem texto (zip, imagem)\nsó são achados pelo título. Para paginar, peça `limite + 1` e veja se veio a mais.",
         "operationId": "buscar_busca_get",
         "parameters": [
           {
@@ -741,6 +767,23 @@
             }
           },
           {
+            "name": "curso",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Curso"
+            }
+          },
+          {
             "name": "tipo",
             "in": "query",
             "required": false,
@@ -757,6 +800,52 @@
             }
           },
           {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Coletado a partir deste dia",
+              "title": "Desde"
+            },
+            "description": "Coletado a partir deste dia"
+          },
+          {
+            "name": "vigentes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Só a versão atual de cada documento",
+              "default": false,
+              "title": "Vigentes"
+            },
+            "description": "Só a versão atual de cada documento"
+          },
+          {
+            "name": "ordem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "relevancia",
+                "recentes",
+                "unidade"
+              ],
+              "type": "string",
+              "default": "relevancia",
+              "title": "Ordem"
+            }
+          },
+          {
             "name": "limite",
             "in": "query",
             "required": false,
@@ -766,6 +855,18 @@
               "minimum": 1,
               "default": 20,
               "title": "Limite"
+            }
+          },
+          {
+            "name": "deslocamento",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Deslocamento"
             }
           }
         ],
@@ -1276,6 +1377,89 @@
         ],
         "title": "SessaoAberta"
       },
+      "SituacaoCurso": {
+        "properties": {
+          "curso": {
+            "type": "string",
+            "title": "Curso"
+          },
+          "ultima_coleta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Coleta"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "atencao",
+              "falha",
+              "sem_coleta"
+            ],
+            "title": "Situacao"
+          }
+        },
+        "type": "object",
+        "required": [
+          "curso",
+          "ultima_coleta",
+          "situacao"
+        ],
+        "title": "SituacaoCurso"
+      },
+      "SituacaoUnidade": {
+        "properties": {
+          "unidade": {
+            "type": "string",
+            "title": "Unidade"
+          },
+          "ultima_coleta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Coleta"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "atencao",
+              "falha",
+              "sem_coleta"
+            ],
+            "title": "Situacao"
+          },
+          "cursos": {
+            "items": {
+              "$ref": "#/components/schemas/SituacaoCurso"
+            },
+            "type": "array",
+            "title": "Cursos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unidade",
+          "ultima_coleta",
+          "situacao",
+          "cursos"
+        ],
+        "title": "SituacaoUnidade",
+        "description": "Resumo público da última coleta: sem mensagens de erro, URLs ou o registro de execuções."
+      },
       "StatusColeta": {
         "type": "string",
         "enum": [
@@ -1555,6 +1739,28 @@
             "format": "date-time",
             "title": "Coletado Em"
           },
+          "numero_versao": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Versao"
+          },
+          "vigente": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigente"
+          },
           "links": {
             "$ref": "#/components/schemas/Links"
           }
@@ -1576,6 +1782,8 @@
           "pagina_url",
           "arquivo_url",
           "coletado_em",
+          "numero_versao",
+          "vigente",
           "links"
         ],
         "title": "Versao"

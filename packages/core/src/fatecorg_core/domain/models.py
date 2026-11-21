@@ -3,7 +3,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class Plataforma(StrEnum):
@@ -72,6 +72,9 @@ class PPCEncontrado(BaseModel):
     precisa_ocr: bool = False
     so_arquivo_mudou: bool = False  # texto igual ao da versão anterior do mesmo documento
     coletado_em: datetime
+    # Calculados na leitura do banco (posição no histórico do documento); fora do JSONL
+    numero_versao: int | None = Field(default=None, exclude=True)
+    vigente: bool | None = Field(default=None, exclude=True)
 
 
 class Coleta(BaseModel):

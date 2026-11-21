@@ -33,6 +33,9 @@ class Versao(BaseModel):
     pagina_url: str
     arquivo_url: str | None
     coletado_em: datetime
+    # Posição no histórico do documento (mesmo link de origem): "versão 2 de 3"
+    numero_versao: int | None
+    vigente: bool | None
     links: Links
 
     @classmethod
@@ -46,7 +49,7 @@ class Versao(BaseModel):
             precisa_ocr=p.precisa_ocr, so_arquivo_mudou=p.so_arquivo_mudou, titulo=p.titulo_link,
             pagina_url=str(p.pagina_url),
             arquivo_url=str(p.arquivo_url) if p.arquivo_url else None,
-            coletado_em=p.coletado_em,
+            coletado_em=p.coletado_em, numero_versao=p.numero_versao, vigente=p.vigente,
             links=Links(arquivo=f"{base}/arquivo", texto=texto),
         )  # fmt: skip
 
@@ -83,3 +86,21 @@ class Comparacao(BaseModel):
     palavras_removidas: int
     semelhanca: float  # 0 a 1
     blocos: list[BlocoDiff]
+
+
+Situacao = Literal["ok", "atencao", "falha", "sem_coleta"]
+
+
+class SituacaoCurso(BaseModel):
+    curso: str
+    ultima_coleta: datetime | None
+    situacao: Situacao
+
+
+class SituacaoUnidade(BaseModel):
+    """Resumo público da última coleta: sem mensagens de erro, URLs ou o registro de execuções."""
+
+    unidade: str
+    ultima_coleta: datetime | None
+    situacao: Situacao
+    cursos: list[SituacaoCurso]
