@@ -65,6 +65,15 @@ Documentação interativa em `http://localhost:8000/docs` (OpenAPI). Resumo:
   - `so_arquivo_mudou`: texto igual ao da versão anterior do mesmo documento;
   - `pagina_url`, `arquivo_url` (nulo no upload), `coletado_em`;
   - `links.arquivo` e `links.texto`, os caminhos de download.
+- `Versao` traz também `numero_versao` (posição no histórico do documento, a partir de 1) e
+  `vigente` (é a última versão do documento). Documento = mesmo curso, tipo e link de origem;
+  cada upload é um documento próprio.
+- `GET /busca?q=` aceita `unidade`, `curso`, `tipo`, `desde` (AAAA-MM-DD), `vigentes`
+  (`true`: só a versão atual de cada documento), `ordem` (`relevancia`, `recentes`, `unidade`),
+  `limite` (até 50) e `deslocamento` (até 1000).
+- `GET /unidades/situacao` (público) devolve, por unidade e curso, a data da última coleta e a
+  `situacao`: `ok`, `atencao` (documento não encontrado, bloqueado ou formato não aceito), `falha`
+  (o site não respondeu) ou `sem_coleta`. Não inclui mensagens de erro nem URLs.
 - `GET /avisos` devolve a lista de `Aviso`, no mesmo formato de `data/avisos.json`.
 - `GET /coletas` (só `admin_polo`) devolve a lista de `Coleta` da rodada mais recente de cada
   curso; `curso_slug` é `-` quando a falha foi na página inicial da unidade.

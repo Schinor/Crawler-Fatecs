@@ -23,17 +23,21 @@ serve o build (`dist/web/browser`) e repassa `/api/` para o uvicorn.
 
 | Rota | Tela | API |
 | --- | --- | --- |
-| `/` | Unidades e cursos, com o número de documentos, a última coleta e o selo "precisa de ação" | `GET /unidades`, `/ppcs`, `/avisos` |
-| `/unidades/:unidade/cursos/:curso` | Histórico do curso: cada documento e suas versões (atual e anteriores), downloads e texto extraído | `GET /ppcs?unidade=&curso=`, `/avisos` |
-| `/busca?q=` | Busca no conteúdo dos documentos (português, sem acento), com o termo destacado | `GET /busca` |
+| `/` | Painel: indicadores, mudanças recentes e situação por unidade | `GET /unidades`, `/unidades/situacao`, `/ppcs`, `/avisos` |
+| `/busca` | Buscar PPCs: busca no texto com filtros (unidade, curso, tipo, só vigentes, data), ordem e páginas; sem termo, lista todos os documentos | `GET /busca`, `/ppcs` |
+| `/unidades` | Unidades e coletas: situação pública de cada unidade e seus cursos; o admin do polo vê também o registro com os erros | `GET /unidades/situacao`, `/coletas` (admin) |
+| `/unidades/:unidade/cursos/:curso` | Detalhe do documento: texto extraído com busca, metadados da coleta e histórico numerado (`?versao=<sha>` escolhe o documento) | `GET /ppcs`, `/texto`, `/unidades/situacao` |
 | `/unidades/:unidade/cursos/:curso/comparar?de=&para=` | Comparação entre duas versões do curso | `GET /ppcs/{u}/{c}/comparar` |
-| `/documentos` | Todos os documentos, com filtro por título, unidade e tipo | `GET /ppcs` |
 | `/entrar` | Login de coordenadores e administradores | `POST /auth/login` |
-| `/admin/coletas` | Saúde do crawler na última rodada de cada curso; só para o admin do polo | `GET /coletas` |
 | `/enviar` | Upload manual; exige login e devolve à página depois dele | `POST /ppcs` |
 
 - **Banner de avisos:** aparece no início e na página do curso. O link "enviar o arquivo" abre o
   formulário já preenchido (`/enviar?unidade=&curso=&tipo=`).
+- **Visual:** mockup do grupo de 21/11/2026 (vermelho do Centro Paula Souza, Open Sans servida
+  pelo próprio site, sem Google Fonts). Barra de acessibilidade no topo: A+ e A− mudam a escala da
+  raiz (por isso os tamanhos são em `rem`) e o alto contraste troca as variáveis do CSS
+  (`html[data-contraste='alto']`). A escolha fica no `localStorage` (`core/preferencias.ts`).
+- **Endereços antigos:** `/documentos` vai para `/busca` e `/admin/coletas` para `/unidades`.
 - **Mudou só o arquivo:** selo no histórico quando o texto é igual ao da versão anterior.
 - **Versões:** uma unidade pode publicar vários documentos do mesmo tipo (Marília tem uma matriz
   por grade). O histórico agrupa por **documento**, ou seja, pelo mesmo link de origem; só há

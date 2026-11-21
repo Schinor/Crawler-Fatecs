@@ -15,6 +15,10 @@ desde então.
 | 12/10/2026 | Responsável pelo crawler | **Marcio** é o contato no User-Agent do crawler | E-mail só no `.env` local |
 | 14/10/2026 | PPCs no Google Drive bloqueados pelo `robots.txt` | **Por enquanto:** o crawler não contorna; abre um **aviso** (`drive_bloqueado`), **notifica** o responsável por e-mail na primeira vez que ele aparece e, na Fase 2, o aviso aparece no **front-end**. Se **outras Fatecs** tiverem o mesmo problema, mapeamos uma solução definitiva | `avisos.py`, `data/avisos.json`, `fatecorg-crawler avisos`; e-mail via `NOTIFICACAO_SMTP_*` no `.env` |
 | 12/10/2026 | Notificações | Por enquanto só o responsável pelo projeto (Marcio) recebe | O e-mail fica em `NOTIFICACAO_DESTINATARIOS` no `.env` local, nunca no repositório |
+| 21/11/2026 | Mockup visual do grupo | Adotado como referência das telas (identidade do Centro Paula Souza). O **nome continua FatecOrg**, não "BD PPCs" como no mockup | `apps/web`, `docs/processo.md` |
+| 21/11/2026 | Situação das coletas | **Pública, sem detalhes**: qualquer pessoa vê unidade, data e situação (ok, atenção, falha). Mensagens de erro e o registro por curso continuam só para o admin do polo | `GET /unidades/situacao`; `GET /coletas` segue restrito |
+| 21/11/2026 | Botões "Coletar agora" | Ficam **para depois das telas**, só para o admin do polo | Precisam de execução em segundo plano e registro por execução |
+| 21/11/2026 | Navegação | "Entrar" no topo, ao lado da acessibilidade; "Enviar documento" no menu só para quem pode; a lista "Documentos" virou a busca sem termo | `apps/web` |
 
 ## Em aberto
 

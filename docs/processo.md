@@ -15,9 +15,9 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | Fase 1 (crawler, saída em JSONL) | Pronta: C2 a C8 e C10 |
 | Agendamento semanal (C9) | Scripts prontos (`make agendar`); falta escolher a máquina e conferir duas rodadas automáticas |
 | Fase 2 (banco, storage, API) | Pronta: crawler no Postgres + Garage (`--sink banco`), consulta, download, busca, comparação, login, upload e e-mail de nova versão |
-| Fase 3 (telas) | Em andamento: unidades, histórico, documentos, busca, comparação, upload, login e Admin › Coletas prontos; auditoria de acessibilidade (W6) feita |
+| Fase 3 (telas) | Em andamento: telas do mockup (Painel, Buscar PPCs, Detalhe do documento, Unidades e coletas), comparação, upload e login; acessibilidade (W6) e testes de ponta a ponta (W7) no CI |
 | Segurança | Pentest da rodada 1 corrigido; rotas novas revisadas (`docs/seguranca.md`); pendências de deploy listadas lá |
-| Testes | 186 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora) e 57 no Angular |
+| Testes | 190 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 62 no Angular e 11 de ponta a ponta |
 
 ### Backlog da API e do front-end
 
@@ -60,7 +60,8 @@ A última coleta real é de 07/11/2026, feita pelo `scripts/coleta-semanal.sh` e
 
 Próxima implementação, nesta ordem (nada disso depende da parceira):
 
-1. **Telas do mockup** (seção "Mockup visual" abaixo), depois das decisões pendentes listadas lá;
+1. **"Coletar agora"** (decisão de 21/11): disparar a coleta pela API, só para o admin do polo,
+   com registro por execução (para mostrar "em andamento", páginas visitadas e duração);
 2. **W5:** cadastro de usuários pela tela (hoje só `make usuario`), depois unidades e cursos;
 3. **Rodada 2 do pentest**, cobrindo login, `/busca`, `/comparar` e `/coletas`;
 4. Visualizador de PDF (W4) e anexos (A4).
@@ -295,6 +296,25 @@ O que o mockup pede e a API ainda não tem:
 | Nome "BD PPCs" no cabeçalho | O nome decidido em 12/10/2026 é **FatecOrg** (`decisoes.md`) |
 | Login, envio e lista de documentos | Não aparecem no mockup; as telas atuais continuam |
 
+**Decidido e feito em 21/11/2026** (decisões em `decisoes.md`):
+
+- Identidade e as quatro telas implementadas, com o nome **FatecOrg**. A fonte Open Sans é servida
+  pelo próprio site (`@fontsource/open-sans`), sem chamar o Google Fonts;
+- API: `numero_versao` e `vigente` em cada versão; busca com filtro de curso, data, só vigentes,
+  ordenação e paginação; `GET /unidades/situacao` público, sem detalhes de erro;
+- "Documentos" virou a busca sem termo; o registro detalhado das coletas foi para "Unidades e
+  coletas", só para o admin; "Entrar" no topo e "Enviar documento" no menu;
+- Barra de acessibilidade: A+ e A− (escala de 87,5% a 150%) e alto contraste, salvos no navegador.
+  Os testes de ponta a ponta passam o axe também no alto contraste e com a fonte ampliada;
+- Ajustes ao mockup por acessibilidade: o nome dos botões A+ e A− começa pelo texto visível
+  (WCAG 2.5.3) e o foco no menu vermelho é branco;
+- Corrigido um defeito antigo: com `<base href="/">`, o "Pular para o conteúdo" de uma página
+  interna voltava à página inicial;
+- Fora por enquanto: "Removido do site" (o crawler não registra remoção), "próxima coleta" (a API
+  não conhece o agendamento) e "Coletar agora" (próxima etapa);
+- Validado num Postgres com os dados reais (busca, filtros, numeração e situação) e no Chrome a
+  1280 e 375 px, no tema claro e no alto contraste.
+
 ### Testes de ponta a ponta (W7, 21/11/2026)
 
 - **Playwright 1.64** com `@axe-core/playwright`, em `apps/web/e2e/`. Cada execução sobe do zero
@@ -355,6 +375,7 @@ O que o mockup pede e a API ainda não tem:
 | 16 | `feat/admin-coletas` | Painel de saúde do crawler para o admin do polo (W5, parte) (08/11/2026) |
 | 17 | `feat/acessibilidade` | Auditoria com axe e teclado; foco ao trocar de página, região viva e diff acessível (W6) (21/11/2026) |
 | 18 | `feat/e2e-playwright` | Testes de ponta a ponta com Playwright e axe no CI (W7) (21/11/2026) |
+| 19 | `feat/telas-mockup` | Telas do mockup: Painel, Buscar PPCs, Detalhe do documento e Unidades e coletas; barra de acessibilidade (21/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.
