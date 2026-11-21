@@ -4,6 +4,9 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Protocol
+from urllib.parse import urljoin, urlsplit
+
+from bs4 import BeautifulSoup
 
 from fatecorg_core.domain import Plataforma, Unidade
 from fatecorg_crawler.fetch import Fetcher
@@ -39,3 +42,37 @@ def slugificar(texto: str) -> str:
 
 def parece_curso(texto: str) -> bool:
     return bool(PADRAO_CURSO.search(slugificar(texto).replace("-", " ")))
+
+
+def _normal(url: str) -> str:
+    partes = urlsplit(url)
+    return f"{partes.netloc.lower()}{partes.path.rstrip('/')}"
+
+
+def cursos_fora_do_seed(html: str, base_url: str, unidade: Unidade) -> dict[str, str]:
+    """Cursos que o menu do site lista ao lado dos cursos do seed, mas que o seed não tem.
+
+    Olha só as listas (<ul>/<ol>) em que pelo menos metade dos links são cursos do seed: é o menu
+    "Cursos". O mapa do site e o menu de laboratórios também citam cursos, mas são a minoria dos
+    links deles, e um laboratório "de Alimentos" não vira alarme falso. Devolve {url: nome}.
+    """
+    do_seed = {_normal(str(c.url)) for c in unidade.cursos}
+    achados: dict[str, str] = {}
+    listas = []
+    sopa = BeautifulSoup(html, "lxml")
+    for a in sopa.find_all("a", href=True):
+        if _normal(urljoin(base_url, str(a["href"]))) in do_seed:
+            lista = a.find_parent(["ul", "ol"])
+            if lista is not None and lista not in listas:
+                listas.append(lista)
+    for lista in listas:
+        links = lista.find_all("a", href=True)
+        doseed = sum(_normal(urljoin(base_url, str(a["href"]))) in do_seed for a in links)
+        if doseed * 2 < len(links):
+            continue
+        for a in links:
+            url = urljoin(base_url, str(a["href"])).split("#")[0]
+            texto = a.get_text(" ", strip=True)
+            if _normal(url) not in do_seed and texto and parece_curso(texto):
+                achados.setdefault(url, texto)
+    return achados

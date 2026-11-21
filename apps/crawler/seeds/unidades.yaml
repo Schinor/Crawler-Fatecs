@@ -33,3 +33,7 @@ unidades:
       - slug: gestao-comercial
         nome: CST em Gestão Comercial
         url: https://fatecmarilia.cps.sp.gov.br/gestao-comercial/
+      # Faltava no seed de 12/10/2026: o menu "Cursos" do site já o listava (21/11/2026)
+      - slug: desenvolvimento-software-multiplataforma
+        nome: CST em Desenvolvimento de Software Multiplataforma
+        url: https://fatecmarilia.cps.sp.gov.br/desenvolvimento-de-software-multiplataforma/

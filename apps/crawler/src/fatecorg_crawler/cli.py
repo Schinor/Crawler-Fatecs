@@ -99,6 +99,13 @@ def _coletar(settings: CrawlerSettings, saida: Sink, unidades: list[Unidade]) ->
                 typer.echo(f"  {c.status:<12} {c.curso_nome[:45]:<45} {extra:<10} {erro}")
     resumo = Counter(c.status.value for c in coletas)
     typer.echo(f"\n{dict(resumo)} em {time.monotonic() - inicio:.0f}s")
+    for slug, cursos in coletor.cursos_fora_do_seed.items():
+        for url, nome in cursos.items():
+            typer.secho(
+                f"Curso no site fora do seed: {slug} · {nome} ({url}). "
+                "Inclua em apps/crawler/seeds/unidades.yaml para coletá-lo.",
+                fg=typer.colors.YELLOW,
+            )
     _notificar(saida.atualizar_avisos(coletas))
     _avisar_versoes_novas(saida)
     return coletas

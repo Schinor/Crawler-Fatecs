@@ -78,4 +78,4 @@ def test_seed_real_tem_pompeia_e_marilia():
     unidades = {u.slug: u for u in carregar_unidades()}
     assert set(unidades) == {"pompeia", "marilia"}
     assert len(unidades["pompeia"].cursos) == 3
-    assert len(unidades["marilia"].cursos) == 3
+    assert len(unidades["marilia"].cursos) == 4  # DSM entrou em 21/11/2026

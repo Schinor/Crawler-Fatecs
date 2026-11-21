@@ -40,6 +40,8 @@ def test_nada_lido_so_quando_tudo_e_erro_http():
 
 def test_run_sai_com_codigo_2_quando_nenhuma_pagina_foi_lida(monkeypatch, tmp_path):
     class ColetorSemRede:
+        cursos_fora_do_seed: dict[str, dict[str, str]] = {}
+
         def __init__(self, *_):
             pass
 

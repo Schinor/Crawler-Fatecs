@@ -38,9 +38,13 @@ Observações:
 | CST em Alimentos | `/tecnologia-em-alimentos/` | Grades A31, B31 e C31 (2006 até hoje) e o ementário de cada grade |
 | CST em Gestão Empresarial (EaD) | `/gestao-empresarial/` | "Grade gestão empresarial" e "Ementa gestão empresarial" |
 | CST em Gestão Comercial | `/gestao-comercial/` | Matrizes C75 e M75 e os ementários de cada uma |
+| CST em Desenvolvimento de Software Multiplataforma | `/desenvolvimento-de-software-multiplataforma/` | Um ementário por semestre (1º ao 6º), sem matriz. **Faltou no seed até 21/11/2026** |
 
 Observações:
 
+- **O menu "Cursos" do site é a referência**: com cursos no seed, o crawler visita só eles. Desde
+  21/11/2026 ele avisa quando o menu lista um curso que o seed não tem ("Curso no site fora do
+  seed"), sem requisição extra. Foi assim que o DSM ficou de fora nas primeiras coletas.
 - **Nenhum documento se chama PPC ou projeto pedagógico.** O que existe são **matrizes (grades)
   curriculares e ementários**, partes do PPC. Ver a pendência em `decisoes.md`.
 - **Os PDFs ficam num Azure Blob do CPS** (`bkpsitecpsnew.blob.core.windows.net`), um domínio
