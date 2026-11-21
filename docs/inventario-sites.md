@@ -42,9 +42,10 @@ Observações:
 
 Observações:
 
-- **O menu "Cursos" do site é a referência**: com cursos no seed, o crawler visita só eles. Desde
-  21/11/2026 ele avisa quando o menu lista um curso que o seed não tem ("Curso no site fora do
-  seed"), sem requisição extra. Foi assim que o DSM ficou de fora nas primeiras coletas.
+- **O menu "Cursos" do site é a referência**: o crawler visita só os cursos cadastrados. Desde
+  21/11/2026 ele confere o menu sem requisição extra, e desde 22/11 o que estiver lá e não no
+  cadastro vira sugestão na tela Cadastro. Foi assim que o DSM ficou de fora nas primeiras
+  coletas.
 - **Nenhum documento se chama PPC ou projeto pedagógico.** O que existe são **matrizes (grades)
   curriculares e ementários**, partes do PPC. Ver a pendência em `decisoes.md`.
 - **Os PDFs ficam num Azure Blob do CPS** (`bkpsitecpsnew.blob.core.windows.net`), um domínio

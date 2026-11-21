@@ -17,7 +17,7 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | Fase 2 (banco, storage, API) | Pronta: crawler no Postgres + Garage (`--sink banco`), consulta, download, busca, comparação, login, upload e e-mail de nova versão |
 | Fase 3 (telas) | Em andamento: telas do mockup (Painel, Buscar PPCs, Detalhe do documento, Unidades e coletas), comparação, upload e login; acessibilidade (W6) e testes de ponta a ponta (W7) no CI |
 | Segurança | Pentest da rodada 1 corrigido; rotas novas revisadas (`docs/seguranca.md`); pendências de deploy listadas lá |
-| Testes | 211 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 76 no Angular e 13 de ponta a ponta |
+| Testes | 220 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 81 no Angular e 14 de ponta a ponta |
 
 ### Backlog da API e do front-end
 
@@ -33,7 +33,7 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | W2 | Tipos gerados do OpenAPI, conferidos no CI | ✅ |
 | W5 | Admin › Coletas | ✅ |
 | W5 | Admin › Cadastro de usuários | ✅ Tela "Usuários" com senha temporária (22/11) |
-| W5 | Cadastro de unidades e cursos pela tela | ⏸ A decidir: hoje o seed é a fonte de verdade do crawler (ver "Cadastro de usuários") |
+| W5 | Cadastro de unidades e cursos pela tela | ✅ Banco como fonte do catálogo, tela Cadastro e sugestões da coleta (22/11) |
 | W6 | Auditoria de acessibilidade (axe, teclado, leitor de tela) | ✅ Falta conferir com um leitor de tela de verdade (NVDA ou VoiceOver) |
 | W7 | Testes de ponta a ponta com Playwright no CI | ✅ |
 
@@ -79,7 +79,8 @@ Fora do código:
    significa. Nada disso existe nos dados hoje e é o que destrava o A7 (`docs/decisoes.md`);
 2. Escolher a máquina da coleta, rodar `make agendar` e conferir duas rodadas (`make agendamento`).
    Isso fecha a C9;
-3. Em cada banco existente: `make migrate`. Se o banco é anterior à migration 0002, rodar também
+3. Em cada banco existente: `make migrate` e `uv run fatecorg-crawler semear` (traz o DSM de
+   Marília, que entrou no YAML em 21/11). Se o banco é anterior à migration 0002, rodar também
    `uv run fatecorg-crawler indexar`;
 4. Antes do deploy, resolver as pendências de `docs/seguranca.md`.
 
@@ -322,6 +323,26 @@ O que o mockup pede e a API ainda não tem:
 - Validado num Postgres com os dados reais (busca, filtros, numeração e situação) e no Chrome a
   1280 e 375 px, no tema claro e no alto contraste.
 
+### Catálogo no banco e cadastro de unidades e cursos (W5, 22/11/2026)
+
+Decisão do Marcio em 22/11: inverter a fonte do catálogo (`decisoes.md`).
+
+- **Antes:** o `unidades.yaml` era a fonte, e cada coleta com o banco recopiava o YAML por cima.
+  Uma edição feita numa tela seria desfeita no domingo seguinte;
+- **Agora:** o banco é a fonte. O crawler e o worker leem dele só as unidades e os cursos ativos, e a
+  coleta nunca reescreve um curso existente (só cria os que descobrir). O YAML virou carga inicial:
+  `fatecorg-crawler semear` cria o que falta sem tocar no resto, e a importação semeia antes;
+- **Tela Cadastro** (admin do polo, no menu): unidades (nome, cidade, site, plataforma, ativa) e
+  cursos (nome, página, ativo). Desativar tira da coleta e do site público; nada é apagado;
+- **Sugestões:** os cursos que o menu do site lista e não estão cadastrados (detecção de 21/11)
+  agora ficam gravados (`curso_sugerido`) e aparecem na tela com Cadastrar (abre o formulário já
+  preenchido) e Ignorar;
+- **Segurança:** a página de um curso precisa estar no domínio do site da unidade; os domínios de
+  onde se baixa arquivos continuam no `.env`;
+- **Validação:** Postgres descartável (migration 0007 sobe, desce e não diverge; edição feita na
+  tela sobrevive a um novo `semear`; curso inativo sai da coleta) e o fluxo de ponta a ponta:
+  sugestão da coleta → cadastrar → curso na lista pública.
+
 ### Cadastro de usuários (W5, 22/11/2026)
 
 - **Tela "Usuários"** (só admin do polo, no menu): lista as contas com perfil, unidade e situação
@@ -339,9 +360,8 @@ O que o mockup pede e a API ainda não tem:
 - **Defeito achado pelos testes de ponta a ponta:** o interceptor não mandava o token para nenhuma
   rota `/auth/`, então a troca de senha voltava "sessão expirada". Agora só login, refresh e logout
   ficam sem token;
-- **Unidades e cursos** continuam no seed (`apps/crawler/seeds/unidades.yaml`), que o crawler usa
-  para saber o que visitar e que o banco espelha a cada rodada. Um cadastro pela tela precisaria
-  inverter isso (o banco virar a fonte e o crawler ler dele): decisão para o grupo;
+- **Unidades e cursos:** a inversão foi decidida e feita no mesmo dia (seção "Catálogo no
+  banco");
 - Migration 0006 (`usuario.trocar_senha`).
 
 ### Coletar agora e registro de execuções (21/11/2026)
@@ -424,6 +444,7 @@ O que o mockup pede e a API ainda não tem:
 | 20 | `feat/coletar-agora` | "Coletar agora" pelo site, worker do crawler e registro de execuções (21/11/2026) |
 | 21 | `fix/marilia-dsm-e-favicon` | DSM de Marília no seed, aviso de curso fora do seed e ícone próprio na aba (21/11/2026) |
 | 22 | `feat/cadastro-usuarios` | Cadastro de usuários pela tela com senha temporária e troca de senha (W5) (22/11/2026) |
+| 23 | `feat/catalogo-no-banco` | Catálogo no banco: cadastro de unidades e cursos pela tela e sugestões da coleta (W5) (22/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.

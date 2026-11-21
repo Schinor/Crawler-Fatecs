@@ -18,6 +18,7 @@ desde então.
 | 21/11/2026 | Mockup visual do grupo | Adotado como referência das telas (identidade do Centro Paula Souza). O **nome continua FatecOrg**, não "BD PPCs" como no mockup | `apps/web`, `docs/processo.md` |
 | 21/11/2026 | Situação das coletas | **Pública, sem detalhes**: qualquer pessoa vê unidade, data e situação (ok, atenção, falha). Mensagens de erro e o registro por curso continuam só para o admin do polo | `GET /unidades/situacao`; `GET /coletas` segue restrito |
 | 21/11/2026 | Botões "Coletar agora" | Ficam **para depois das telas**, só para o admin do polo | Precisam de execução em segundo plano e registro por execução |
+| 22/11/2026 | Catálogo de unidades e cursos | **O banco passa a ser a fonte**, editado na tela Cadastro (admin do polo); o crawler lê dele. O seed YAML vira carga inicial (`fatecorg-crawler semear`) e continua valendo no modo JSONL. Os domínios de onde se pode baixar ficam no `.env`, fora da tela | `CatalogoRepo`, `/cadastro`, `apps/crawler/README.md` |
 | 21/11/2026 | Navegação | "Entrar" no topo, ao lado da acessibilidade; "Enviar documento" no menu só para quem pode; a lista "Documentos" virou a busca sem termo | `apps/web` |
 
 ## Em aberto

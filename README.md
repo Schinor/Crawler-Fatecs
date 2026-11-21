@@ -106,12 +106,14 @@ Preparar o banco (o `importar` e o `make usuario` só precisam rodar uma vez):
 ```bash
 make infra-up                        # Postgres, Garage e Mailpit
 make migrate                         # tabelas
-uv run fatecorg-crawler importar     # copia data/ para o banco, se houver coleta
+uv run fatecorg-crawler importar     # carrega as unidades e copia data/ para o banco
 make usuario E=voce@exemplo.org N="Seu Nome" P=admin_polo   # pede a senha (12+ caracteres)
 ```
 
-Sem uma pasta `data/` com coletas, popule o banco com
-`uv run fatecorg-crawler run --todas --sink banco`.
+Sem uma pasta `data/` com coletas, carregue as unidades com `uv run fatecorg-crawler semear` e
+colete com `uv run fatecorg-crawler run --todas --sink banco`. Unidades e cursos novos são
+cadastrados na tela **Cadastro** (admin do polo); o `apps/crawler/seeds/unidades.yaml` só faz a
+carga inicial.
 
 Subir o sistema, cada comando em um terminal:
 

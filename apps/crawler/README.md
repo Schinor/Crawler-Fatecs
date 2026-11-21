@@ -91,27 +91,37 @@ O admin do polo pede uma coleta em Unidades e coletas. A API só grava o pedido 
 
 No deploy, rode o worker como serviço na mesma máquina do agendamento semanal.
 
+## De onde vem o catálogo
+
+Desde 22/11/2026 o **banco é a fonte** das unidades e dos cursos: o admin do polo cadastra na tela
+"Cadastro" do site, e o crawler (`run --sink banco` e o worker `atender`) lê dali só as unidades e os
+cursos **ativos**. A coleta nunca reescreve um curso existente, então o que foi editado na tela fica.
+
+O `seeds/unidades.yaml` virou **carga inicial**:
+
+- `fatecorg-crawler semear` copia para o banco o que falta (não mexe no que já existe;
+  `--sobrescrever` volta nomes e páginas ao YAML);
+- `fatecorg-crawler importar` semeia antes de importar;
+- sem banco (`--sink jsonl`, o modo da Fase 1), o crawler continua lendo o YAML.
+
+**Cursos encontrados e não cadastrados:** ao ler uma página de curso, o crawler confere o menu de
+cursos do site (a lista em que a maioria dos links são cursos cadastrados). O que estiver lá e não
+no cadastro vira **sugestão** na tela Cadastro, com os botões Cadastrar e Ignorar. Foi assim que
+o DSM de Marília deixaria de ficar de fora.
+
 ## Como adicionar uma unidade
 
-1. Rode o inventário manual: abra o site e anote onde ficam as páginas de curso e os documentos.
-2. Acrescente em `seeds/unidades.yaml`:
-   ```yaml
-   - slug: garca
-     nome: Fatec Garça
-     cidade: Garça
-     site_url: https://...
-     plataforma: wordpress        # google_sites | wordpress | generico
-     cursos:
-       - slug: nome-do-curso
-         nome: CST em ...
-         url: https://.../pagina-do-curso/
-   ```
-   Sem `cursos`, o adaptador tenta descobrir as páginas sozinho (menu ou BFS de até 2 níveis).
-3. `uv run fatecorg-crawler inventario --unidade garca`: confira se os documentos certos aparecem.
-4. Se os arquivos ficam em outro domínio, inclua-o em `dominios_arquivos` (`config.py`).
-5. Salve o HTML de uma página em `tests/fixtures/<unidade>_<curso>.html` **sem `<script>`**
-   (o gitleaks bloqueia chaves embutidas nos scripts) e escreva um teste de snapshot.
-6. Registre a unidade em `docs/inventario-sites.md`.
+1. Abra o site e anote onde ficam as páginas de curso e os documentos.
+2. No site do FatecOrg, como admin do polo: **Cadastro › Nova unidade** (identificador curto, nome,
+   cidade, site e plataforma). Os cursos podem ser cadastrados ali (a página precisa estar no
+   domínio do site da unidade) ou vir das sugestões depois da primeira coleta.
+3. Se os arquivos ficam em outro domínio (como o Azure Blob do CPS), inclua-o em
+   `dominios_arquivos` (`config.py`; ou `CRAWLER_DOMINIOS_ARQUIVOS` no `.env`, em JSON). Fica fora da tela de propósito:
+   uma conta comprometida não consegue apontar o crawler para qualquer site.
+4. Peça "Coletar agora" da unidade em Unidades e coletas e confira o resultado.
+5. Para os testes, salve o HTML de uma página em `tests/fixtures/<unidade>_<curso>.html` **sem
+   `<script>`** e escreva um teste de snapshot. Registre a unidade em `docs/inventario-sites.md`.
+6. Para um ambiente novo nascer com ela, acrescente-a também em `seeds/unidades.yaml`.
 
 ## Como criar um adaptador
 

@@ -30,6 +30,7 @@ serve o build (`dist/web/browser`) e repassa `/api/` para o uvicorn.
 | `/unidades/:unidade/cursos/:curso/comparar?de=&para=` | Comparação entre duas versões do curso | `GET /ppcs/{u}/{c}/comparar` |
 | `/entrar` | Login de coordenadores e administradores | `POST /auth/login` |
 | `/conta/senha` | Trocar a própria senha (obrigatório com senha temporária) | `POST /auth/senha` |
+| `/admin/cadastro` | Unidades e cursos (o crawler visita o que está aqui) e os cursos encontrados no site e não cadastrados; só admin do polo | `/cadastro`, `/cadastro/sugestoes` |
 | `/admin/usuarios` | Contas: criar (com senha temporária), editar, desativar e redefinir senha; só admin do polo | `GET/POST /usuarios`, `PATCH /usuarios/{id}`, `POST /usuarios/{id}/senha` |
 | `/enviar` | Upload manual; exige login e devolve à página depois dele | `POST /ppcs` |
 

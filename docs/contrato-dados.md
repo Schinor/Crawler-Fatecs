@@ -53,6 +53,7 @@ Fonte da verdade: `packages/core/src/fatecorg_core/db/tabelas.py`. Toda mudança
 | `ppc_versao` | Uma versão de documento (PPC, matriz ou ementário), vinda do crawler ou de upload. `chave_arquivo` é a chave no Garage; `texto` guarda o texto extraído (índice full-text `ix_ppc_versao_busca`, configuração `fatecorg_pt`: português sem acento); `campos` (JSONB) fica vazio por enquanto | `(curso_id, sha256)` |
 | `coleta` | Log de cada resultado de cada rodada (`curso_id` nulo = falha na home) | `id` |
 | `aviso` | Avisos para o front-end; os resolvidos ficam com `resolvido_em` | um aberto por `(curso_id, arquivo_url)` |
+| `curso_sugerido` | Cursos do menu do site que não estão cadastrados (achados na coleta); `ignorado` tira da lista | um por `(unidade_id, url)` |
 | `execucao` | Cada rodada do crawler: origem (`agendada`, `terminal`, `site`), unidade (nula = todas), quem pediu, início, fim, situação, cursos lidos, versões novas, falhas | um `pendente` por escopo |
 | `notificacao` | Versões a avisar por e-mail; `enviada_em` nula = pendente | uma por `ppc_versao_id` |
 
@@ -81,6 +82,11 @@ Documentação interativa em `http://localhost:8000/docs` (OpenAPI). Resumo:
   a unidade não existe. `GET /coletas/execucoes?limite=` lista as rodadas, da mais recente.
 - `GET /unidades/situacao` traz `coleta_atual` (`pendente`, `em_andamento` ou nulo) por unidade,
   sem dizer quem pediu.
+- `/cadastro` (só `admin_polo`): `GET /cadastro` (todas as unidades e cursos, inclusive inativos),
+  `POST /cadastro/unidades`, `PATCH /cadastro/unidades/{u}`, `POST /cadastro/unidades/{u}/cursos`
+  (`nome`, `url` no domínio do site da unidade), `PATCH /cadastro/unidades/{u}/cursos/{c}` (`nome`,
+  `url`, `ativo`), `GET /cadastro/sugestoes` e `POST /cadastro/sugestoes/{id}/ignorar`. O catálogo
+  público (`GET /unidades`) mostra só unidades e cursos ativos; `CursoSeed` traz `ativo`.
 - `GET /usuarios`, `POST /usuarios` (`email`, `nome`, `perfil`, `unidade`), `PATCH /usuarios/{id}`
   (`nome`, `perfil`, `unidade`, `ativo`) e `POST /usuarios/{id}/senha`, só `admin_polo`. Criar e
   redefinir devolvem `{usuario, senha_temporaria}`; a senha só aparece nessa resposta.
