@@ -118,6 +118,8 @@ class Usuario(BaseModel):
     # Senha temporária (criada ou redefinida pelo admin): precisa ser trocada no primeiro acesso
     trocar_senha: bool = False
     bloqueado: bool = False  # senhas erradas demais: espera 15 min ou o admin redefine
+    # Tokens de acesso emitidos antes disto não valem (a senha mudou). Só para a API conferir
+    sessoes_desde: datetime | None = Field(default=None, exclude=True)
 
 
 class OrigemExecucao(StrEnum):

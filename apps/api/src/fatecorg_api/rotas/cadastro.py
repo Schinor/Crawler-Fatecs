@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, status
 from pydantic import AnyHttpUrl, BaseModel, Field, UrlConstraints
 
 from fatecorg_api.deps import SessaoDep, exigir_admin
+from fatecorg_api.schemas import Id
 from fatecorg_core.domain import CursoSeed, Plataforma, SugestaoCurso, Unidade
 from fatecorg_core.repositories import (
     CatalogoRepo,
@@ -144,6 +145,6 @@ def listar_sugestoes(s: SessaoDep) -> list[SugestaoCurso]:
     status_code=status.HTTP_204_NO_CONTENT,
     responses={401: {}, 403: {}, 404: {}},
 )
-def ignorar_sugestao(s: SessaoDep, sugestao_id: Annotated[int, Path(ge=1)]) -> None:
+def ignorar_sugestao(s: SessaoDep, sugestao_id: Id) -> None:
     if not SugestaoRepo(s).ignorar(sugestao_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "sugestão não encontrada")

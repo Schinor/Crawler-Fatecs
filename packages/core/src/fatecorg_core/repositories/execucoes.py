@@ -4,7 +4,8 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from fatecorg_core.db import ExecucaoDB, UnidadeDB
@@ -19,6 +20,9 @@ from fatecorg_core.domain import (
 ATIVAS = (SituacaoExecucao.PENDENTE, SituacaoExecucao.EM_ANDAMENTO)
 # Uma rodada de todas as unidades leva menos de um minuto; duas horas sem terminar é queda
 TEMPO_MAXIMO = timedelta(hours=2)
+# Trava do Postgres que enfileira os pedidos: sem ela, "todas" e uma unidade pedidas no mesmo
+# instante passavam as duas pela checagem (achado B-5 da rodada 2)
+TRAVA_PEDIDOS = 0x46617465  # "Fate"
 
 
 class ColetaJaPedida(Exception):
@@ -81,17 +85,23 @@ class ExecucaoRepo:
             raise LookupError(f"unidade '{slug}' não está no banco")
         return unidade_id
 
-    def pedir(self, unidade_slug: str | None, usuario_id: int | None, agora: datetime) -> Execucao:
-        """Pedido do site. Recusa se já houver uma coleta ativa que cubra o mesmo escopo:
-        uma de todas cobre qualquer unidade, e pedir todas exige que nada esteja ativo."""
-        unidade_id = self._unidade_id(unidade_slug)
-        self.interromper_antigas(agora)  # uma rodada que travou não bloqueia pedidos novos
+    def _ha_ativa(self, unidade_id: int | None) -> bool:
+        """Uma de todas cobre qualquer unidade, e pedir todas exige que nada esteja ativo."""
         ativas = select(ExecucaoDB.id).where(ExecucaoDB.situacao.in_(ATIVAS))
         if unidade_id is not None:
             ativas = ativas.where(
                 or_(ExecucaoDB.unidade_id.is_(None), ExecucaoDB.unidade_id == unidade_id)
             )
-        if self.s.scalar(ativas.limit(1)) is not None:
+        return self.s.scalar(ativas.limit(1)) is not None
+
+    def pedir(self, unidade_slug: str | None, usuario_id: int | None, agora: datetime) -> Execucao:
+        """Pedido do site. Recusa se já houver uma coleta ativa que cubra o mesmo escopo:
+        uma de todas cobre qualquer unidade, e pedir todas exige que nada esteja ativo."""
+        unidade_id = self._unidade_id(unidade_slug)
+        if self.s.get_bind().dialect.name == "postgresql":
+            self.s.execute(select(func.pg_advisory_xact_lock(TRAVA_PEDIDOS)))  # solta no commit
+        self.interromper_antigas(agora)  # uma rodada que travou não bloqueia pedidos novos
+        if self._ha_ativa(unidade_id):
             raise ColetaJaPedida(unidade_slug or "todas")
         db = ExecucaoDB(
             origem=OrigemExecucao.SITE,
@@ -103,8 +113,12 @@ class ExecucaoRepo:
             versoes_novas=0,
             falhas=0,
         )
-        self.s.add(db)
-        self.s.flush()  # o índice único parcial barra dois pedidos simultâneos
+        try:
+            with self.s.begin_nested():  # o índice único parcial é a segunda barreira
+                self.s.add(db)
+                self.s.flush()
+        except IntegrityError:
+            raise ColetaJaPedida(unidade_slug or "todas") from None
         return _para_execucao(db)
 
     def iniciar(self, origem: OrigemExecucao, unidade_slug: str | None, agora: datetime) -> int:

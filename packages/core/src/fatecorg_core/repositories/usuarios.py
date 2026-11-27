@@ -53,7 +53,13 @@ def _para_usuario(u: UsuarioDB) -> Usuario:
         ativo=u.ativo,
         trocar_senha=u.trocar_senha,
         bloqueado=u.bloqueado_ate is not None and _utc(u.bloqueado_ate) > datetime.now(UTC),
+        sessoes_desde=_utc(u.sessoes_desde) if u.sessoes_desde else None,
     )
+
+
+def _invalidar_tokens(db: UsuarioDB) -> None:
+    """A senha mudou: tokens de acesso já emitidos deixam de valer (os novos, não)."""
+    db.sessoes_desde = datetime.now(UTC)
 
 
 class UsuarioRepo:
@@ -158,6 +164,7 @@ class UsuarioRepo:
             return None
         db.senha_hash, db.trocar_senha = senha_hash, True
         db.falhas_login, db.bloqueado_ate = 0, None
+        _invalidar_tokens(db)
         SessaoLoginRepo(self.s).encerrar_todas(db.id)
         self.s.flush()
         return _para_usuario(db)
@@ -165,11 +172,16 @@ class UsuarioRepo:
     def hash_da_senha(self, usuario_id: int) -> str | None:
         return self.s.scalar(select(UsuarioDB.senha_hash).where(UsuarioDB.id == usuario_id))
 
-    def trocar_senha(self, usuario_id: int, senha_hash: str) -> None:
-        """A própria pessoa trocou a senha: deixa de ser temporária."""
+    def trocar_senha(
+        self, usuario_id: int, senha_hash: str, *, manter_sessao: str | None = None
+    ) -> None:
+        """A própria pessoa trocou a senha: deixa de ser temporária, e as outras sessões caem (quem
+        tinha roubado uma perde o acesso). `manter_sessao`: SHA-256 do refresh de quem trocou."""
         db = self.s.get_one(UsuarioDB, usuario_id)
         db.senha_hash, db.trocar_senha = senha_hash, False
         db.falhas_login, db.bloqueado_ate = 0, None
+        _invalidar_tokens(db)
+        SessaoLoginRepo(self.s).encerrar_todas(db.id, exceto=manter_sessao)
         self.s.flush()
 
     def por_id(self, usuario_id: int) -> Usuario | None:
@@ -205,6 +217,7 @@ class UsuarioRepo:
         if db is None:
             return False
         db.senha_hash, db.falhas_login, db.bloqueado_ate = senha_hash, 0, None
+        _invalidar_tokens(db)
         SessaoLoginRepo(self.s).encerrar_todas(db.id)
         self.s.flush()
         return True
@@ -273,5 +286,8 @@ class SessaoLoginRepo:
     def encerrar(self, token_sha256: str) -> None:
         self.s.execute(delete(SessaoLoginDB).where(SessaoLoginDB.token_sha256 == token_sha256))
 
-    def encerrar_todas(self, usuario_id: int) -> None:
-        self.s.execute(delete(SessaoLoginDB).where(SessaoLoginDB.usuario_id == usuario_id))
+    def encerrar_todas(self, usuario_id: int, *, exceto: str | None = None) -> None:
+        q = delete(SessaoLoginDB).where(SessaoLoginDB.usuario_id == usuario_id)
+        if exceto:
+            q = q.where(SessaoLoginDB.token_sha256 != exceto)
+        self.s.execute(q, execution_options={"synchronize_session": False})

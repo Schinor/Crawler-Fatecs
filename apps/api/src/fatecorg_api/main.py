@@ -13,6 +13,7 @@ from sqlalchemy import Engine
 from fatecorg_api import auth as autenticacao
 from fatecorg_api.config import ApiSettings
 from fatecorg_api.deps import SEM_SESSAO
+from fatecorg_api.limites import LimiteDoCorpo
 from fatecorg_api.rotas import auth, avisos, busca, cadastro, catalogo, coletas, ppcs, usuarios
 from fatecorg_core.notificacoes import NotificacaoSettings
 from fatecorg_core.storage import Storage
@@ -98,6 +99,9 @@ def create_app(
         resposta.headers.setdefault("X-Content-Type-Options", "nosniff")
         resposta.headers.setdefault("Referrer-Policy", "no-referrer")
         return resposta
+
+    # Por último: fica por fora dos outros e mede o corpo antes de qualquer leitura (B-6)
+    app.add_middleware(LimiteDoCorpo, limite_upload=(settings.max_upload_mb + 1) * 1024 * 1024)
 
     @app.get("/health", tags=["infra"])
     def health() -> dict[str, str]:

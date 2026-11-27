@@ -10,6 +10,9 @@ from fatecorg_core.domain import OrigemVersao, PPCEncontrado, TipoDocumento
 
 Slug = Annotated[str, Path(pattern=r"^[a-z0-9][a-z0-9-]{0,99}$")]
 Sha256 = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
+# Ids são `integer` no Postgres: acima disso a consulta dava 500 (achado B-1 da rodada 2)
+MAIOR_ID = 2_147_483_647
+Id = Annotated[int, Path(ge=1, le=MAIOR_ID)]
 
 
 class Links(BaseModel):

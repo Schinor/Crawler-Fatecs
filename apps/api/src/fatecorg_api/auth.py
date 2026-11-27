@@ -3,7 +3,7 @@
 import hashlib
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 import jwt
@@ -11,6 +11,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
 from fatecorg_api.config import ApiSettings
+from fatecorg_api.schemas import MAIOR_ID
 from fatecorg_core.domain import Perfil, Usuario
 
 ALGORITMO = "HS256"
@@ -49,6 +50,11 @@ def gastar_tempo_de_verificacao(senha: str) -> None:
 class Acesso:
     usuario_id: int
     perfil: Perfil
+    emitido_em: datetime
+
+    def anterior_a(self, momento: datetime | None) -> bool:
+        """Emitido antes de a senha mudar: não vale mais (achado B-3)."""
+        return momento is not None and self.emitido_em < momento
 
 
 def emitir_acesso(settings: ApiSettings, usuario: Usuario, agora: datetime) -> str:
@@ -58,6 +64,9 @@ def emitir_acesso(settings: ApiSettings, usuario: Usuario, agora: datetime) -> s
             "perfil": usuario.perfil.value,
             "tipo": "acesso",
             "iat": agora,
+            # O `iat` é em segundos inteiros; este, com microssegundos, separa o token roubado do
+            # emitido logo depois da troca de senha, no mesmo segundo (achado B-3)
+            "emitido": agora.timestamp(),
             "exp": agora + timedelta(minutes=settings.jwt_minutos),
         },
         settings.jwt_segredo,
@@ -78,8 +87,15 @@ def ler_acesso(settings: ApiSettings, token: str) -> Acesso | None:
         )
         if dados.get("tipo") != "acesso":
             return None
-        return Acesso(int(dados["sub"]), Perfil(dados["perfil"]))
-    except (jwt.InvalidTokenError, KeyError, ValueError):
+        usuario_id = int(dados["sub"])
+        if not 1 <= usuario_id <= MAIOR_ID:  # fora do `integer` do banco (achado B-1)
+            return None
+        emitido = dados.get("emitido", dados["iat"])
+        if not isinstance(emitido, int | float):
+            return None
+        emitido_em = datetime.fromtimestamp(emitido, UTC)
+        return Acesso(usuario_id, Perfil(dados["perfil"]), emitido_em)
+    except (jwt.InvalidTokenError, KeyError, ValueError, OverflowError, OSError):
         return None
 
 

@@ -164,6 +164,8 @@ class UsuarioDB(Base):
     falhas_login: Mapped[int] = mapped_column(default=0)
     trocar_senha: Mapped[bool] = mapped_column(default=False, server_default=false())
     bloqueado_ate: Mapped[datetime | None] = mapped_column(Momento)
+    # Tokens de acesso emitidos antes disto não valem mais (a senha mudou)
+    sessoes_desde: Mapped[datetime | None] = mapped_column(Momento)
     criado_em: Mapped[datetime] = mapped_column(Momento, server_default=func.now())
 
     unidade: Mapped[UnidadeDB | None] = relationship()

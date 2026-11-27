@@ -171,10 +171,17 @@ def sair(
 @router.post(
     "/senha", status_code=status.HTTP_204_NO_CONTENT, responses={400: {}, 401: {}, 503: {}}
 )
-def trocar_senha(dados: TrocaDeSenha, usuario: UsuarioAtualDep, engine: EngineDep) -> None:
+def trocar_senha(
+    dados: TrocaDeSenha,
+    usuario: UsuarioAtualDep,
+    engine: EngineDep,
+    cookie: CookieRefresh = None,
+) -> None:
     """A própria pessoa troca a senha (obrigatório depois de uma senha temporária).
 
-    Senha atual errada conta como tentativa de login: na quinta, a conta é bloqueada.
+    Senha atual errada conta como tentativa de login: na quinta, a conta é bloqueada. Com a troca,
+    as outras sessões caem e os tokens de acesso já emitidos deixam de valer; a sessão deste
+    navegador (o cookie) continua, e o front renova o token sozinho no próximo 401.
     """
     if dados.senha_nova == dados.senha_atual:
         raise HTTPException(
@@ -191,7 +198,11 @@ def trocar_senha(dados: TrocaDeSenha, usuario: UsuarioAtualDep, engine: EngineDe
         else:
             certa = senha_confere(senha_hash, dados.senha_atual)
             if certa:
-                repo.trocar_senha(usuario.id, gerar_hash(dados.senha_nova))
+                repo.trocar_senha(
+                    usuario.id,
+                    gerar_hash(dados.senha_nova),
+                    manter_sessao=sha256_do_refresh(cookie) if cookie else None,
+                )
             else:
                 repo.registrar_falha(usuario.id, agora)
     if not certa:

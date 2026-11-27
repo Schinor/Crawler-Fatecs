@@ -73,6 +73,14 @@ def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
+def _endereco(url: str) -> tuple[str, int | None]:
+    """Host e porta. As portas padrão (80 e 443) contam como a mesma: o site pode estar em http e
+    a página em https. Outra porta é outro serviço na máquina (achado B-4 da rodada 2)."""
+    partes = urlsplit(url)
+    porta = partes.port
+    return (partes.hostname or "").lower(), None if porta in (None, 80, 443) else porta
+
+
 def _para_unidade(u: UnidadeDB, somente_ativos: bool) -> Unidade:
     cursos = [c for c in u.cursos if c.ativo or not somente_ativos]
     return Unidade.model_validate(
@@ -194,7 +202,7 @@ class CatalogoRepo:
         return _para_unidade(db, somente_ativos=False)
 
     def _conferir_pagina(self, unidade: UnidadeDB, url: str, ignorar_id: int | None = None):
-        if _host(url) != _host(unidade.site_url):
+        if _endereco(url) != _endereco(unidade.site_url):
             raise PaginaForaDoSite(f"a página precisa estar em {_host(unidade.site_url)}")
         normal = url.rstrip("/")
         for c in unidade.cursos:

@@ -38,7 +38,10 @@ def get_sessao(request: Request) -> Iterator[Session]:
         yield s
 
 
-SessaoDep = Annotated[Session, Depends(get_sessao)]
+# scope="function": o commit acontece ANTES de a resposta sair. No padrão ("request"), o cliente
+# recebia o 201 antes do commit: entrar logo depois com a conta nova dava 401, e uma falha no commit
+# chegava ao cliente como sucesso (achado B-2 da rodada 2)
+SessaoDep = Annotated[Session, Depends(get_sessao, scope="function")]
 StorageDep = Annotated[Storage, Depends(get_storage)]
 SettingsDep = Annotated[ApiSettings, Depends(get_settings)]
 EngineDep = Annotated[Engine, Depends(get_engine)]
@@ -58,10 +61,11 @@ def usuario_atual(
     settings: SettingsDep,
     credenciais: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> Usuario:
-    """Vai ao banco: uma conta desativada perde o acesso na hora, sem esperar o token vencer."""
+    """Vai ao banco: uma conta desativada, ou cuja senha mudou depois de o token ser emitido,
+    perde o acesso na hora, sem esperar o token vencer."""
     acesso = ler_acesso(settings, credenciais.credentials) if credenciais else None
     usuario = UsuarioRepo(s).por_id(acesso.usuario_id) if acesso else None
-    if usuario is None or not usuario.ativo:
+    if usuario is None or not usuario.ativo or acesso.anterior_a(usuario.sessoes_desde):
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, SEM_SESSAO, headers={"WWW-Authenticate": "Bearer"}
         )

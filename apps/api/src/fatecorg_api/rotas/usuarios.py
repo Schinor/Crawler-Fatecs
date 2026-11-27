@@ -1,13 +1,12 @@
 """Contas de acesso, pela tela do admin do polo (W5). A senha inicial é temporária: a API a gera,
 mostra uma vez e a pessoa precisa trocá-la no primeiro acesso."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
 from fatecorg_api.auth import gerar_hash, senha_temporaria
 from fatecorg_api.deps import AdminDep, SessaoDep, exigir_admin
+from fatecorg_api.schemas import Id
 from fatecorg_core.domain import Perfil, Usuario
 from fatecorg_core.repositories import (
     EmailJaCadastrado,
@@ -18,7 +17,6 @@ from fatecorg_core.repositories import (
 
 router = APIRouter(prefix="/usuarios", tags=["usuários"], dependencies=[Depends(exigir_admin)])
 SLUG = r"^[a-z0-9][a-z0-9-]{0,99}$"
-Id = Annotated[int, Path(ge=1)]
 
 
 class NovaConta(BaseModel):
