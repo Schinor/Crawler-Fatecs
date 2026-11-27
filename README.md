@@ -184,3 +184,7 @@ Com a API rodando na porta 8000: `cd apps/web && npm install && npx ng serve`
   foi feito e o que falta
 - `docs/seguranca.md`: pentest, correções e pendências de segurança
 - `docs/inventario-sites.md`: como cada Fatec publica seus PPCs
+
+## Licença
+
+MIT (veja `LICENSE`). A versão entregue no PI III é a tag `v1.0` da `main`.
