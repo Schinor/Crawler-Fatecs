@@ -16,8 +16,9 @@ Leia esta seção primeiro ao retomar o projeto. Para rodar o sistema, veja "Rod
 | Agendamento semanal (C9) | Scripts prontos (`make agendar`); falta escolher a máquina e conferir duas rodadas automáticas |
 | Fase 2 (banco, storage, API) | Pronta: crawler no Postgres + Garage (`--sink banco`), consulta, download, busca, comparação, login, upload e e-mail de nova versão |
 | Fase 3 (telas) | Em andamento: telas do mockup (Painel, Buscar PPCs, Detalhe do documento, Unidades e coletas), comparação, upload e login; acessibilidade (W6) e testes de ponta a ponta (W7) no CI |
-| Segurança | Pentest da rodada 1 corrigido; rotas novas revisadas (`docs/seguranca.md`); pendências de deploy listadas lá |
-| Testes | 220 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 81 no Angular e 14 de ponta a ponta |
+| Segurança | Pentest das rodadas 1 (06/11) e 2 (27/11) corrigido, com teste de regressão para cada achado (`docs/seguranca.md`); pendências de deploy (limite de taxa, HTTPS, `/docs`) ficam para o Docker |
+| Testes | 231 em Python (2 deles no Postgres, no CI; 2 de rede ficam fora), 81 no Angular e 14 de ponta a ponta |
+| Versão | `v1.0` (27/11/2026): tag na `main`, versão entregue no PI III, com licença MIT |
 
 ### Backlog da API e do front-end
 
@@ -61,9 +62,7 @@ A última coleta real é de 07/11/2026, feita pelo `scripts/coleta-semanal.sh` e
 
 Próxima implementação, nesta ordem (nada disso depende da parceira):
 
-1. **Rodada 2 do pentest**, cobrindo login, troca de senha, `/usuarios`, `/busca`, `/comparar`,
-   `/coletas` e `/coletas/execucoes`;
-2. **Docker do sistema inteiro** (pedido do Marcio em 22/11, para depois do pentest): imagens da
+1. **Docker do sistema inteiro** (pedido do Marcio em 22/11, para depois do pentest): imagens da
    API (com `uv`, sem dependências de desenvolvimento, usuário sem privilégios e
    `--no-server-header`), do site (build do Angular servido por nginx, que também é o proxy
    reverso: `/api`, limite por IP mais rígido em `/auth/login` e no upload, HTTPS com HSTS e `/docs`
@@ -71,7 +70,8 @@ Próxima implementação, nesta ordem (nada disso depende da parceira):
    agendada); um passo de migrations antes da API; um compose de produção separado do de
    desenvolvimento, com rede interna e só o nginx exposto; e o CI construindo as imagens. Banco e
    storage configuráveis pelo `.env`, para servir tanto à nuvem (D8) quanto a uma máquina da Fatec;
-3. Visualizador de PDF (W4) e anexos (A4).
+2. Visualizador de PDF (W4) e anexos (A4);
+3. Orientações da banca do PI III (defesa na segunda, 30/11/2026), quando vierem.
 
 Fora do código:
 
@@ -445,6 +445,8 @@ Decisão do Marcio em 22/11: inverter a fonte do catálogo (`decisoes.md`).
 | 21 | `fix/marilia-dsm-e-favicon` | DSM de Marília no seed, aviso de curso fora do seed e ícone próprio na aba (21/11/2026) |
 | 22 | `feat/cadastro-usuarios` | Cadastro de usuários pela tela com senha temporária e troca de senha (W5) (22/11/2026) |
 | 23 | `feat/catalogo-no-banco` | Catálogo no banco: cadastro de unidades e cursos pela tela e sugestões da coleta (W5) (22/11/2026) |
+| 24 | `sec/pentest-rodada-2` | Rodada 2 do pentest: 6 achados corrigidos (B-1 a B-6) e 2 dependências atualizadas (27/11/2026) |
+| 25 | `main` | Itens 18 a 24 na `develop` e na `main`, licença MIT e tag `v1.0` (27/11/2026) |
 
 As branches 5 a 7 estavam empilhadas e já estão todas na `main` (e a `develop` foi atualizada
 para a `main` em 14/10/2026). Daqui em diante, cada branch de tarefa sai da `develop`.

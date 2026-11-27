@@ -127,15 +127,89 @@ Substitui o token compartilhado (`API_TOKEN_UPLOAD` saiu). Entra no escopo da pr
 CSRF: não há cookie de autenticação nas rotas de dados (o `Authorization` é posto pelo JS), e o
 cookie de refresh é `SameSite=Strict`.
 
-### Como repetir
+## Rodada 2 (27/11/2026)
+
+### Escopo
+
+As rotas criadas depois da rodada 1, todas listadas acima como "entram na próxima rodada":
+login e sessão, troca de senha, `/usuarios`, `/cadastro`, `/busca`, `/comparar`, `/coletas` e a
+fila do "Coletar agora". Mesmo ambiente descartável da rodada 1 (agora em
+`scripts/pentest-ambiente.sh`), com os dados reais da coleta e contas de teste com senha
+aleatória. Nenhum site das Fatecs foi acessado.
+
+Sondagens em `scripts/pentest_rodada2.py`: JWT forjado (outro segredo, sem `tipo`, `tipo=refresh`,
+vencido, HS512, `sub` inexistente e gigante), tempo de resposta do login, rotação e reuso do
+refresh, troca de senha com duas sessões abertas, cada rota de admin sem login e com perfil de
+coordenador, campos a mais no JSON (mass assignment), ids fora do `integer`, endereços perigosos
+no cadastro (`javascript:`, `file:`, `data:`, userinfo, subdomínio falso, outra porta), sintaxe
+estranha no `websearch_to_tsquery`, 60 buscas em paralelo, comparação do maior documento, 20
+pedidos de coleta simultâneos e corpos de 50 MB sem login, com e sem `Content-Length`.
+
+### Achados
+
+| ID | Severidade | Achado | Status |
+| --- | --- | --- | --- |
+| B-1 | Baixa | `sub` do JWT ou id na URL (`/usuarios/{id}`, sugestões) acima de 2³¹ derrubava a consulta com 500 (`integer out of range`). O `sub` exige o segredo; o id na URL exige login de admin | ✅ Corrigido |
+| B-2 | Média | O commit da sessão do banco acontecia **depois** de a resposta sair: quem recebia "conta criada" e entrava logo em seguida levava 401 (visto no pentest), e uma falha no commit chegava ao cliente como sucesso, com a senha temporária de uma conta que não existia. Valia para todas as rotas de escrita do admin | ✅ Corrigido |
+| B-3 | Média | Trocar a senha não derrubava as outras sessões: quem tivesse roubado uma continuava dentro (o refresh seguia renovando por 7 dias). Os tokens de acesso já emitidos também continuavam valendo até vencer (15 min), inclusive depois de o admin redefinir a senha | ✅ Corrigido |
+| B-4 | Baixa | A página de um curso podia estar em outra **porta** do site da unidade (`https://site:8443/`): o cadastro conferia só o host | ✅ Corrigido |
+| B-5 | Baixa | 20 pedidos de "Coletar agora" ao mesmo tempo: 4 respostas 500 (o índice único barrava, mas o erro não era tratado). "Todas" e uma unidade pedidas no mesmo instante podiam passar as duas | ✅ Corrigido |
+| B-6 | **Alta** | O A-1 nas rotas JSON: sem login, a API lia na memória um corpo de 50 MB (ou maior) em `/auth/login` e nas rotas de admin antes de recusar; com envio em partes (chunked) não havia `Content-Length` para conferir. Algumas requisições assim em paralelo esgotam a memória do servidor | ✅ Corrigido |
+| D-4 | Baixa | `opentelemetry-api` 1.45.1 (via FastAPI) e `soupsieve` 3.0.3 (via BeautifulSoup) com CVE | ✅ Atualizados (1.45.2 e 4.1.3) |
+| B-7 | Info | Quem sabe o e-mail de uma conta consegue bloqueá-la por 15 min com 5 senhas erradas, e repetir. É o preço do bloqueio por conta; o limite por IP do proxy (A-4) reduz o abuso, e o admin desbloqueia pela tela ou pelo terminal | 📌 Aceito |
+| B-8 | Info | Uma unidade pode ser cadastrada com site em `127.0.0.1` ou na rede interna. Só o admin cadastra, e o crawler recusa esses endereços ao visitar (C-1) | 📌 Aceito |
+
+**O que resistiu**, sem achado:
+
+- **JWT:** outro segredo, sem `tipo`, `tipo=refresh`, vencido, HS512 e conta inexistente: 401.
+- **Tempo do login:** e-mail inexistente, senha errada e conta bloqueada respondem no mesmo tempo
+  (60 a 90 ms, dentro da variação), sem revelar quais e-mails existem.
+- **Refresh:** reapresentar um já girado, depois da carência, derruba também o novo; depois do
+  logout, 401. Cookie com `HttpOnly`, `SameSite=Strict` e caminho `/api/auth`.
+- **Perfis:** as 10 rotas de admin respondem 401 sem login e 403 para coordenador; rebaixar ou
+  desativar uma conta tira o acesso na hora, sem esperar o token vencer.
+- **Mass assignment:** `trocar_senha`, `ativo`, `senha_hash` e `id` enviados na criação de conta
+  são ignorados.
+- **Cadastro:** `javascript:`, `file:`, `ftp:`, `data:`, endereço com mais de 500 caracteres,
+  userinfo (`site@evil`), subdomínio falso e host na query: 422. Slugs com `..`, maiúscula,
+  acento e tamanho demais: 422.
+- **Busca:** aspas sem par, `!!!!`, `:*`, `& | <->`, `'; drop table` e barras invertidas: 200,
+  sem erro (o `websearch_to_tsquery` não falha com entrada inválida). 60 buscas, 20 em paralelo:
+  a pior em 0,7 s.
+- **Comparação:** versões de cursos diferentes: 404. O maior documento: 0,05 s.
+- **Situação pública** (`/unidades/situacao`): não mostra quem pediu a coleta.
+- **CORS:** outra origem não recebe `Access-Control-Allow-Origin`; `DELETE` não é permitido.
+
+### Correções
+
+| ID | O que mudou | Onde | Teste |
+| --- | --- | --- | --- |
+| B-1 | Ids da URL limitados a 2³¹−1 (422); `sub` fora da faixa é token inválido (401) | `schemas.py` (`Id`), `auth.py` | `test_b1_*` |
+| B-2 | A sessão do banco é dependência com `scope="function"`: o commit (ou o erro dele) acontece antes da resposta | `deps.py` | `test_b2_*` |
+| B-3 | A troca de senha encerra as outras sessões (fica a do navegador que trocou) e grava `usuario.sessoes_desde`: token emitido antes disso recebe 401, e o front renova sozinho. Vale também para a senha redefinida pelo admin e pelo terminal. O token ganhou o campo `emitido`, com microssegundos, porque o `iat` é em segundos | `auth.py`, `deps.py`, `rotas/auth.py`, `repositories/usuarios.py`, migration 0008 | `test_b3_*` |
+| B-4 | Host e porta precisam bater; 80 e 443 contam como a mesma | `repositories/__init__.py` (`_endereco`) | `test_b4_*` |
+| B-5 | Trava do Postgres (`pg_advisory_xact_lock`) enfileira os pedidos; o índice único continua como segunda barreira e vira 409 | `repositories/execucoes.py` | `test_b5_*` |
+| B-6 | Middleware ASGI por fora de todos: 64 KB para as rotas JSON e o limite do upload em `POST /ppcs`. Recusa pelo `Content-Length` e, sem ele, conta os bytes que chegam e responde 413 na hora | `limites.py`, `main.py` | `test_b6_*` |
+| D-4 | `uv lock --upgrade-package opentelemetry-api --upgrade-package soupsieve` | `uv.lock` | `pip-audit` sem achados |
+
+Reteste no mesmo ambiente, depois das correções: nenhuma divergência no
+`scripts/pentest-rodada-2.sh`. 50 MB sem login em qualquer rota JSON: **413 em 0,04 s**, com ou
+sem `Content-Length`; 20 pedidos simultâneos: **um 202 e dezenove 409**; a sessão "roubada" cai
+na troca de senha. `bandit` e `npm audit` sem achados; os 14 testes de ponta a ponta continuam
+passando.
+
+As pendências de deploy da rodada 1 (A-4, A-5, A-6) continuam: entram no Docker com o nginx.
+
+## Como repetir
 
 ```bash
-bash scripts/pentest-local.sh        # precisa do Docker e de data/ com a primeira coleta
+bash scripts/pentest-local.sh        # rodada 1; precisa do Docker e de data/ com a primeira coleta
+bash scripts/pentest-rodada-2.sh     # rodada 2 (mesmo ambiente descartável)
 uvx pip-audit -r <(uv export --all-packages --no-hashes --no-emit-workspace --frozen -q)
 uvx bandit -q -r apps/api/src apps/crawler/src packages/core/src
 (cd apps/web && npm audit)
 ```
 
-O script usa portas altas e containers próprios (`fatecorg-pg-teste`, `fatecorg-garage-teste`)
-e os remove no fim. Os testes de regressão de cada achado estão em
+Os scripts sobem o ambiente com `scripts/pentest-ambiente.sh`: portas altas e containers
+próprios (`fatecorg-pg-teste`, `fatecorg-garage-teste`), removidos no fim. Os testes de regressão de cada achado estão em
 `apps/api/tests/test_seguranca.py` e `apps/crawler/tests/test_seguranca.py` e rodam no CI.
