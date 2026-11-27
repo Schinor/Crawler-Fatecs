@@ -91,7 +91,9 @@ export interface paths {
          * Trocar Senha
          * @description A própria pessoa troca a senha (obrigatório depois de uma senha temporária).
          *
-         *     Senha atual errada conta como tentativa de login: na quinta, a conta é bloqueada.
+         *     Senha atual errada conta como tentativa de login: na quinta, a conta é bloqueada. Com a troca,
+         *     as outras sessões caem e os tokens de acesso já emitidos deixam de valer; a sessão deste
+         *     navegador (o cookie) continua, e o front renova o token sozinho no próximo 401.
          */
         post: operations["trocar_senha_auth_senha_post"];
         delete?: never;
@@ -1225,7 +1227,9 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
+            cookie?: {
+                fatecorg_refresh?: string | null;
+            };
         };
         requestBody: {
             content: {

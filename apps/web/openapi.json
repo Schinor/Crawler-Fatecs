@@ -190,17 +190,41 @@
           "login"
         ],
         "summary": "Trocar Senha",
-        "description": "A própria pessoa troca a senha (obrigatório depois de uma senha temporária).\n\nSenha atual errada conta como tentativa de login: na quinta, a conta é bloqueada.",
+        "description": "A própria pessoa troca a senha (obrigatório depois de uma senha temporária).\n\nSenha atual errada conta como tentativa de login: na quinta, a conta é bloqueada. Com a troca,\nas outras sessões caem e os tokens de acesso já emitidos deixam de valer; a sessão deste\nnavegador (o cookie) continua, e o front renova o token sozinho no próximo 401.",
         "operationId": "trocar_senha_auth_senha_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fatecorg_refresh",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fatecorg Refresh"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TrocaDeSenha"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "204": {
@@ -225,12 +249,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/unidades": {
@@ -1253,6 +1272,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Usuario Id"
             }
@@ -1317,6 +1337,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Usuario Id"
             }
@@ -1709,6 +1730,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Sugestao Id"
             }
